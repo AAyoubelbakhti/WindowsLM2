@@ -16,8 +16,7 @@ public enum UpdateStatus
 
 public static class UpdateService
 {
-    private const string FeedUrl =
-        "https://ngzc9gudb8lql269.public.blob.vercel-storage.com/updates/win";
+    private const string FeedUrl = "https://updates.aelbak.dev/linkmanager/win";
 
     private static UpdateManager Manager() => new(new SimpleWebSource(FeedUrl));
 
