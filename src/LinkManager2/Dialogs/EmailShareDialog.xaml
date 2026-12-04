@@ -19,8 +19,7 @@
                  local:Text.Uid="EmailShare_MessageBox"
                  AcceptsReturn="True"
                  TextWrapping="Wrap"
-                 Height="100"
-                 MaxLength="500" />
+                 Height="100" />
         <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
     </StackPanel>
 </ContentDialog>

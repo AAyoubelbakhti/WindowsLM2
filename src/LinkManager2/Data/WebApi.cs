@@ -20,6 +20,13 @@ public static class WebApi
         return http;
     }
 
+    /// <summary>The most characters the message of a link shared by email may have, as the web takes it.</summary>
+    public const int MaxShareMessage = 2000;
+
+    /// <summary>
+    /// Sends the item <paramref name="itemId"/> by email; null when it went, or else what the web says went wrong, in the language of the
+    /// app, or only the status code when it says nothing.
+    /// </summary>
     public static async Task<string?> SendEmailAsync(
         string itemId,
         string toEmail,
@@ -43,9 +50,7 @@ public static class WebApi
         if (resp.IsSuccessStatusCode)
             return null;
         var reason = MessageOf(await resp.Content.ReadAsStringAsync());
-        return string.IsNullOrWhiteSpace(reason)
-            ? Strings.Format("Web_HttpErrorCode", (int)resp.StatusCode)
-            : Strings.Format("Web_HttpError", (int)resp.StatusCode, reason);
+        return string.IsNullOrWhiteSpace(reason) ? Strings.Format("Web_HttpErrorCode", (int)resp.StatusCode) : reason;
     }
 
     /// <summary>

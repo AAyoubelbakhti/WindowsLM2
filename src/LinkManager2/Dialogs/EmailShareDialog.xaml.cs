@@ -12,6 +12,7 @@ public sealed partial class EmailShareDialog : ContentDialog
     {
         InitializeComponent();
         _itemId = itemId;
+        MessageBox.MaxLength = WebApi.MaxShareMessage;
         ItemLabel.Text = Strings.Format("EmailShare_ItemLabel", itemTitle);
     }
 

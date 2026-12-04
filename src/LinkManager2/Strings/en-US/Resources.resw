@@ -1862,9 +1862,6 @@ The update could not be downloaded automatically. Check the connection and resta
   <data name="Update_DownloadedTitle" xml:space="preserve">
     <value>Update downloaded</value>
   </data>
-  <data name="Web_HttpError" xml:space="preserve">
-    <value>Error {0}: {1}</value>
-  </data>
   <data name="Web_HttpErrorCode" xml:space="preserve">
     <value>Error {0}</value>
   </data>

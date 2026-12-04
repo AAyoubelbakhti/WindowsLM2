@@ -1862,9 +1862,6 @@ No se pudo descargar la actualización automáticamente. Hay que comprobar la co
   <data name="Update_DownloadedTitle" xml:space="preserve">
     <value>Actualización descargada</value>
   </data>
-  <data name="Web_HttpError" xml:space="preserve">
-    <value>Error {0}: {1}</value>
-  </data>
   <data name="Web_HttpErrorCode" xml:space="preserve">
     <value>Error {0}</value>
   </data>
