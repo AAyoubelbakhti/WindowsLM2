@@ -56,7 +56,7 @@ public sealed partial class AccountPage : SubPage
             Strings.Get("Settings_DeleteDialogTitle"),
             Strings.Get("Settings_DeleteDialogBody"),
             Strings.Get("Settings_DeleteDialogConfirm"),
-            losesData: true
+            careful: true
         );
         if (!confirmed)
             return;

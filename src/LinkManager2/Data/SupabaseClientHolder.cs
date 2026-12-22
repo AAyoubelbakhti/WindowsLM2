@@ -14,6 +14,9 @@ public static class SupabaseClientHolder
     public static string SupabaseUrl => _url ?? throw NotInit();
     public static string AnonKey => _anonKey ?? throw NotInit();
 
+    /// <summary>How long a request to the database waits: the server itself gives up before.</summary>
+    private static readonly TimeSpan AnswerTimeout = TimeSpan.FromSeconds(30);
+
     public static void Init(string url, string anonKey)
     {
         if (_client is not null)
@@ -24,7 +27,12 @@ public static class SupabaseClientHolder
         _client = new Client(
             url,
             anonKey,
-            new SupabaseOptions { AutoConnectRealtime = false, AutoRefreshToken = true }
+            new SupabaseOptions
+            {
+                AutoConnectRealtime = false,
+                AutoRefreshToken = true,
+                PostgrestTimeout = AnswerTimeout,
+            }
         );
         _client.Auth.SetPersistence(new LocalFileSessionHandler());
         UseApiKeyOnlyRealtimeHandshake(_client);

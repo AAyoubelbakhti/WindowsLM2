@@ -5,7 +5,6 @@ namespace LinkManager2.Data;
 
 public static class BrowserUrlReader
 {
-
     private static readonly string[] AddressBarFragments =
     {
         "address and search bar",
@@ -35,22 +34,12 @@ public static class BrowserUrlReader
             var root = AutomationElement.FromHandle(hwnd);
             if (root is null) return null;
 
-            var windowTitle = root.Current.Name;
-
-            var found = FindAddressBar(root);
-            if (found is null) return null;
-            var (bar, trusted) = found.Value;
-
-            if (!bar.TryGetCurrentPattern(ValuePattern.Pattern, out var p)) return null;
-            var raw = ((ValuePattern)p).Current.Value;
-            if (string.IsNullOrWhiteSpace(raw)) return null;
-
-            if (!trusted && !LooksLikeUrl(raw)) return null;
-
-            var url = NormalizeBrowserBarValue(raw);
-            if (string.IsNullOrEmpty(url)) return null;
-
-            return new Capture(url, CleanWindowTitle(windowTitle));
+            var parts = root.FindAll(TreeScope.Descendants, AddressBarsAndPages).Cast<AutomationElement>().ToList();
+            var title = BrowserAddress.TitleOf(root.Current.Name);
+            if (FindPage(parts.Where(part => part.Current.ControlType == ControlType.Document)) is { } page)
+                return page with { Title = string.IsNullOrWhiteSpace(page.Title) ? title : page.Title };
+            var shown = ReadAddressBar(parts.Where(part => part.Current.ControlType == ControlType.Edit));
+            return string.IsNullOrEmpty(shown) ? null : new Capture(shown, title);
         }
         catch (Exception ex)
         {
@@ -59,14 +48,38 @@ public static class BrowserUrlReader
         }
     }
 
-    private static (AutomationElement Bar, bool Trusted)? FindAddressBar(AutomationElement root)
-    {
-        var edits = root.FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit));
+    private static readonly Condition AddressBarsAndPages = new OrCondition(
+        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Edit),
+        new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Document)
+    );
 
+    /// <summary>The page in sight, the largest when it has others inside. It says its address as it is, which the bar shows cut short; null when none does.</summary>
+    private static Capture? FindPage(IEnumerable<AutomationElement> pages) =>
+        pages
+            .Where(page => !page.Current.IsOffscreen)
+            .OrderByDescending(page => page.Current.BoundingRectangle is { IsEmpty: false } box ? box.Width * box.Height : 0)
+            .Select(ReadPage)
+            .FirstOrDefault(page => page is not null);
+
+    private static Capture? ReadPage(AutomationElement page) =>
+        page.TryGetCurrentPattern(ValuePattern.Pattern, out var value)
+        && BrowserAddress.OfPage(((ValuePattern)value).Current.Value) is { } address
+            ? new Capture(address, page.Current.Name)
+            : null;
+
+    private static string? ReadAddressBar(IEnumerable<AutomationElement> edits)
+    {
+        if (FindAddressBar(edits) is not var (bar, trusted)) return null;
+        if (!bar.TryGetCurrentPattern(ValuePattern.Pattern, out var pattern)) return null;
+        var shown = ((ValuePattern)pattern).Current.Value;
+        return trusted || LooksLikeUrl(shown) ? BrowserAddress.Complete(shown) : null;
+    }
+
+    private static (AutomationElement Bar, bool Trusted)? FindAddressBar(IEnumerable<AutomationElement> edits)
+    {
         AutomationElement? best = null;
         var bestTop = int.MaxValue;
-        foreach (AutomationElement edit in edits)
+        foreach (var edit in edits)
         {
             var automationId = edit.Current.AutomationId ?? string.Empty;
             foreach (var id in AddressBarAutomationIds)
@@ -96,31 +109,6 @@ public static class BrowserUrlReader
             && (abs.Scheme == Uri.UriSchemeHttp || abs.Scheme == Uri.UriSchemeHttps))
             return true;
         return v.Contains('.');
-    }
-
-    private static string NormalizeBrowserBarValue(string value)
-    {
-        var v = value.Trim();
-        if (v.Length == 0) return string.Empty;
-        if (v.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
-            v.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
-            v.StartsWith("chrome://", StringComparison.OrdinalIgnoreCase) ||
-            v.StartsWith("edge://", StringComparison.OrdinalIgnoreCase) ||
-            v.StartsWith("about:", StringComparison.OrdinalIgnoreCase))
-            return v;
-
-        return "https://" + v;
-    }
-
-    private static string? CleanWindowTitle(string? title)
-    {
-        if (string.IsNullOrWhiteSpace(title)) return null;
-        foreach (var sep in new[] { " - ", " — ", " – " })
-        {
-            var idx = title.LastIndexOf(sep, StringComparison.Ordinal);
-            if (idx > 0) return title[..idx].Trim();
-        }
-        return title.Trim();
     }
 
     [DllImport("user32.dll")]

@@ -56,10 +56,10 @@ internal sealed class FakeItemServer : IItemServer
         await during();
     }
 
-    public Task SetItemTagsAsync(string itemId, IReadOnlyCollection<string> tagIds, CancellationToken ct = default)
+    public Task AddItemTagsAsync(string itemId, IReadOnlyCollection<string> tagIds, CancellationToken ct = default)
     {
         Enter();
-        Tags[itemId] = [.. tagIds];
+        Tags[itemId] = [.. Tags.GetValueOrDefault(itemId, []).Union(tagIds)];
         return Task.CompletedTask;
     }
 

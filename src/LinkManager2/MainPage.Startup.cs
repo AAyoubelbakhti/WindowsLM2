@@ -15,9 +15,22 @@ public sealed partial class MainPage : Page
 {
     private static readonly TimeSpan RemoteChangesPause = TimeSpan.FromMilliseconds(1200);
 
-    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _remoteChanges;
+    /// <summary>How long to wait before trying again when the server could not be asked, though the connection has not changed.</summary>
+    private static readonly TimeSpan RetryPause = TimeSpan.FromMinutes(2);
 
-    /// <summary>What was said the last time synchronizing failed.</summary>
+    /// <summary>How old what is shown may be when the user comes back to the window: realtime tells only of the links, not of categories or tags.</summary>
+    private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(5);
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _remoteChanges;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _retry;
+    /// <summary>How long to wait before looking again for a new version that could not be looked for, or downloaded.</summary>
+    private static readonly TimeSpan VersionPause = TimeSpan.FromHours(1);
+
+    private DateTime _syncedAt;
+    private DateTime _versionTriedAt;
+    private bool _versionChecked;
+
+    /// <summary>What was said when synchronizing failed, until it goes well again.</summary>
     private string? _syncFailure;
 
     /// <summary>Shows the copy on this device and then what the server has, going to the list unless something else was <paramref name="asked"/> for.</summary>
@@ -39,10 +52,12 @@ public sealed partial class MainPage : Page
         if (AccountExit.LeaveIfSignedOut())
             return;
         RecoverFocus();
-        if (!synced)
-            return;
-        SetStatus(App.MainWindow.HotkeyWarning ?? WelcomeText());
-        await RunStartupChecksAsync();
+        if (synced)
+            SetStatus(App.MainWindow.HotkeyWarning ?? WelcomeText());
+        else if (App.MainWindow.HotkeyWarning is { } warning)
+            SetStatus($"{_syncFailure} {warning}");
+        if (synced)
+            await CheckVersionAsync();
     }
 
     /// <summary>Puts the focus on the list, or on the button to add the first link, unless something of the page or over it has it.</summary>
@@ -73,17 +88,20 @@ public sealed partial class MainPage : Page
 
     /// <summary>
     /// Sends what was waiting, reads everything again and follows the changes of other devices from then on. Without
-    /// connection it says so over the copy on this device; if the session is no longer good it goes to the sign-in.
-    /// Returns whether it went well.
+    /// connection it says so over the copy on this device, only once unless it was <paramref name="asked"/> for, and
+    /// tries again in a while; if the session is no longer good it goes to the sign-in. Returns whether it went well.
     /// </summary>
-    private async Task<bool> SyncAsync()
+    private async Task<bool> SyncAsync(bool asked = true)
     {
+        var known = _syncFailure;
         try
         {
             await App.State.SyncAsync();
             if (AccountExit.LeaveIfSignedOut())
                 return false;
             _ = RealtimeSync.StartAsync(OnRemoteChange);
+            _syncedAt = DateTime.UtcNow;
+            _syncFailure = null;
             return true;
         }
         catch (Exception ex)
@@ -95,7 +113,9 @@ public sealed partial class MainPage : Page
                 SyncErrors.Of(ex) == SyncProblem.Offline
                     ? Strings.Get("Startup_OfflineShowingCache")
                     : Strings.Format("Main_ReloadError", Failure.Describe(ex));
-            SetStatus(_syncFailure);
+            if (asked || known is null)
+                SetStatus(_syncFailure);
+            _retry?.Start();
             return false;
         }
         finally
@@ -105,17 +125,38 @@ public sealed partial class MainPage : Page
         }
     }
 
-    /// <summary>Synchronizes once the connection is back, so the changes made without it go on their own.</summary>
+    /// <summary>Synchronizes without being asked, and says so only if a failure was in sight.</summary>
+    private async Task CatchUpAsync()
+    {
+        if (!App.State.Auth.IsAuthenticated)
+            return;
+        var failure = _syncFailure;
+        if (!await SyncAsync(asked: false))
+            return;
+        if (failure is not null && StatusText.Text.StartsWith(failure, StringComparison.Ordinal))
+            SetStatus(WelcomeText());
+        await CheckVersionAsync();
+    }
+
+    /// <summary>Synchronizes if what is shown is from a while ago, as when the user comes back to the window.</summary>
+    public void SyncIfStale()
+    {
+        if (DateTime.UtcNow - _syncedAt > StaleAfter)
+            SyncSoon();
+    }
+
+    /// <summary>Synchronizes once the connection is back, or in a while when the server is what fails, so the changes that wait go on their own.</summary>
     private void WatchNetwork()
     {
         _remoteChanges = DispatcherQueue.CreateTimer();
         _remoteChanges.Interval = RemoteChangesPause;
         _remoteChanges.IsRepeating = false;
-        _remoteChanges.Tick += async (_, _) =>
-        {
-            if (App.State.Auth.IsAuthenticated && await SyncAsync() && StatusText.Text == _syncFailure)
-                SetStatus(WelcomeText());
-        };
+        _remoteChanges.Tick += async (_, _) => await CatchUpAsync();
+        _retry = DispatcherQueue.CreateTimer();
+        _retry.Interval = RetryPause;
+        _retry.IsRepeating = false;
+        _retry.Tick += (_, _) => SyncSoon();
+        App.State.Delayed += () => _retry.Start();
         NetworkInformation.NetworkStatusChanged += _ =>
         {
             if (
@@ -141,16 +182,21 @@ public sealed partial class MainPage : Page
                 SyncSoon();
         });
 
-    private async Task RunStartupChecksAsync()
+    /// <summary>Looks for a new version, once per run unless it could not, and then again as it synchronizes after a while.</summary>
+    private async Task CheckVersionAsync()
     {
+        if (_versionChecked || DateTime.UtcNow - _versionTriedAt < VersionPause)
+            return;
+        _versionChecked = true;
+        _versionTriedAt = DateTime.UtcNow;
         var gate = await VersionGate.CheckAsync(App.Build);
-        if (gate.UpdateRequired)
-            await ForceUpdateAsync(gate.Message);
-        else
-            await CheckForUpdatesAsync();
+        _versionChecked = gate.UpdateRequired
+            ? await ForceUpdateAsync(gate.Message)
+            : await OfferUpdateAsync();
     }
 
-    private async Task ForceUpdateAsync(string? gateMessage)
+    /// <summary>Updates the app, which this version cannot go on without, and returns whether it did.</summary>
+    private async Task<bool> ForceUpdateAsync(string? gateMessage)
     {
         while (true)
         {
@@ -158,11 +204,13 @@ public sealed partial class MainPage : Page
             var (status, _) = await UpdateService.CheckAndDownloadAsync();
             if (status == UpdateStatus.Downloaded)
             {
+                await DialogHelper.ClosedAsync();
                 App.MainWindow.SetStatus(Strings.Get("Startup_ApplyingUpdate"));
                 if (await UpdateService.ApplyAndRestartAsync())
-                    return;
+                    return true;
                 App.MainWindow.SetStatus(Strings.Get("Startup_ApplyUpdateFailed"));
             }
+            await DialogHelper.ClosedAsync();
             var retry = await DialogHelper.ConfirmAsync(
                 XamlRoot,
                 Strings.Get("Startup_ForcedUpdateTitle"),
@@ -176,26 +224,30 @@ public sealed partial class MainPage : Page
             if (retry)
                 continue;
             App.MainWindow.SetStatus(Strings.Get("Startup_UpdatePending"));
-            return;
+            return false;
         }
     }
 
-    private async Task CheckForUpdatesAsync()
+    /// <summary>Downloads the new version, if there is one, and asks whether to restart into it. It comes up while the user is at something else, so Enter leaves it for later. Returns whether the server could tell.</summary>
+    private async Task<bool> OfferUpdateAsync()
     {
         var (status, version) = await UpdateService.CheckAndDownloadAsync();
         if (status != UpdateStatus.Downloaded)
-            return;
+            return status != UpdateStatus.Failed;
+        await DialogHelper.ClosedAsync();
         var restart = await DialogHelper.ConfirmAsync(
             App.MainWindow.RootFrame.XamlRoot,
             Strings.Get("Startup_UpdateAvailableTitle"),
             Strings.Format("Startup_UpdateAvailableBody", version),
             Strings.Get("Startup_UpdateAvailableRestart"),
-            Strings.Get("Startup_UpdateAvailableLater")
+            Strings.Get("Startup_UpdateAvailableLater"),
+            careful: true
         );
         if (!restart)
-            return;
+            return true;
         App.MainWindow.SetStatus(Strings.Get("Startup_ApplyingUpdate"));
         if (!await UpdateService.ApplyAndRestartAsync())
             App.MainWindow.SetStatus(Strings.Get("Startup_ApplyUpdateFailed"));
+        return true;
     }
 }

@@ -63,7 +63,10 @@ public sealed partial class AddEditDialog : ContentDialog
         }
         catch (Exception ex)
         {
-            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex, "Error_CategoryTaken"));
+            StatusBar.Tell(
+                InfoBarSeverity.Error,
+                Strings.Format("AddEdit_CategoryNotCreated", name, Failure.Describe(ex, "Error_CategoryTaken"))
+            );
             return false;
         }
     }
@@ -83,7 +86,10 @@ public sealed partial class AddEditDialog : ContentDialog
         }
         catch (Exception ex)
         {
-            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex, "Error_TagTaken"));
+            StatusBar.Tell(
+                InfoBarSeverity.Error,
+                Strings.Format("AddEdit_TagNotCreated", name, Failure.Describe(ex, "Error_TagTaken"))
+            );
             return false;
         }
     }
@@ -137,7 +143,7 @@ public sealed partial class AddEditDialog : ContentDialog
     /// <summary>What is written, once it can be saved; otherwise null, having said what is missing and gone to it.</summary>
     private async Task<ItemFields?> ReadFieldsAsync()
     {
-        if (Validation.Parse(ValueBox.Text) is not { } target)
+        if (ReadTarget() is not { } target)
         {
             Ask(ValueBox, "AddEdit_InvalidValue");
             return null;
@@ -162,6 +168,12 @@ public sealed partial class AddEditDialog : ContentDialog
         var category = (CategoryCombo.SelectedItem as CategoryOption)?.Id;
         return new ItemFields(TitleBox.Text, target.Value, target.Type, category, DescriptionBox.Text);
     }
+
+    /// <summary>What is written as the link. The one it had stays good though it is not one this app would take, as another may have saved it.</summary>
+    private LinkTarget? ReadTarget() =>
+        _initial is { } item && ValueBox.Text.Trim() == item.Value
+            ? new LinkTarget(item.Value, item.Type)
+            : Validation.Parse(ValueBox.Text);
 
     private static Item? DuplicateOf(string value) =>
         App.State.Items.FirstOrDefault(i => i.Value.Equals(value, StringComparison.OrdinalIgnoreCase));

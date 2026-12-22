@@ -51,8 +51,9 @@ public static class ImportReader
         {
             if (TextIn(item, "title") is not { } title || TextIn(item, "value") is not { } value)
                 continue;
+            var type = TypeOf(TextIn(item, "type"));
             items.Add(
-                new ParsedItem(title, value, TypeOf(TextIn(item, "type")), TextIn(item, "category"))
+                new ParsedItem(title, ValueOf(value, type), type, TextIn(item, "category"))
                 {
                     Notes = TextIn(item, "description"),
                     IsFavorite = item.TryGetProperty("favorite", out var favorite) && favorite.ValueKind == JsonValueKind.True,
@@ -63,25 +64,37 @@ public static class ImportReader
         return new ParsedData(TextsIn(root, "categories"), items);
     }
 
-    /// <summary>The first LinkManager kept its items by title, each an address or an object with its address or path and its categories.</summary>
+    /// <summary>The first LinkManager kept its items by title, each an address or an object with its address or path and its categories. A file with anything else is of another app.</summary>
+    /// <exception cref="UserMessageException">The file is of another app.</exception>
     private static ParsedData ReadLegacy(JsonElement root)
     {
         var items = new List<ParsedItem>();
         foreach (var entry in root.EnumerateObject().Where(e => e.Name.Trim().Length > 0 && e.Name != LegacyCategories))
         {
             var title = entry.Name.Trim();
-            if (entry.Value.ValueKind == JsonValueKind.String && entry.Value.GetString() is { Length: > 0 } address)
-                items.Add(new ParsedItem(title, address, ItemTypes.Url, null));
+            if (entry.Value.ValueKind == JsonValueKind.String)
+            {
+                if (Validation.Parse(entry.Value.GetString()) is { } link)
+                    items.Add(new ParsedItem(title, link.Value, link.Type, null));
+            }
+            else if (entry.Value.ValueKind != JsonValueKind.Object || !HasTarget(entry.Value))
+                throw Unknown();
             else if (TextIn(entry.Value, "url") is { } url)
-                items.Add(new ParsedItem(title, url, ItemTypes.Url, LegacyCategoryOf(entry.Value)));
+                items.Add(new ParsedItem(title, ValueOf(url, ItemTypes.Url), ItemTypes.Url, LegacyCategoryOf(entry.Value)));
             else if (TextIn(entry.Value, "path") is { } path)
                 items.Add(new ParsedItem(title, path, ItemTypes.Path, LegacyCategoryOf(entry.Value)));
         }
         return new ParsedData(TextsIn(root, LegacyCategories), items);
     }
 
+    private static bool HasTarget(JsonElement item) => item.TryGetProperty("url", out _) || item.TryGetProperty("path", out _);
+
     private static string? LegacyCategoryOf(JsonElement item) =>
         TextIn(item, "categories") ?? TextsIn(item, "categories").FirstOrDefault();
+
+    /// <summary>What an item points to, an address as the app opens it. A path, or an address the app does not know, stays as the file has it, so that no link another app saved is lost.</summary>
+    private static string ValueOf(string value, string type) =>
+        type == ItemTypes.Url && Validation.Parse(value) is { Type: ItemTypes.Url } link ? link.Value : value;
 
     private static string TypeOf(string? type) => type == ItemTypes.Path ? ItemTypes.Path : ItemTypes.Url;
 
@@ -134,14 +147,17 @@ public static class ImportReader
         using (var reader = command.ExecuteReader())
             while (reader.Read())
                 if (TextAt(reader, 0) is { } title && TextAt(reader, 1) is { } value)
+                {
+                    var type = TypeOf(TextAt(reader, 2));
                     items.Add(
                         new ParsedItem(
                             title,
-                            value,
-                            TypeOf(TextAt(reader, 2)),
+                            ValueOf(value, type),
+                            type,
                             reader.IsDBNull(3) ? null : categories.GetValueOrDefault(reader.GetInt64(3))
                         )
                     );
+                }
         return new ParsedData([.. categories.Values.Distinct()], items);
     }
 

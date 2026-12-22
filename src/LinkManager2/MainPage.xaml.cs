@@ -25,6 +25,7 @@ public sealed partial class MainPage : Page
     public ObservableCollection<ItemViewModel> Visible { get; } = [];
 
     private readonly TypeAheadNavigation _typeAhead;
+    private readonly RangeSelection _range;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchDebounce;
     private FilterState _filters = new();
     private bool _loading;
@@ -37,7 +38,8 @@ public sealed partial class MainPage : Page
     public MainPage()
     {
         InitializeComponent();
-        _typeAhead = new TypeAheadNavigation(ItemsList, row => ((ItemViewModel)row).Title);
+        _typeAhead = new TypeAheadNavigation(ItemsList, row => ((ItemViewModel)row).Title, GoTo);
+        _range = new RangeSelection(ItemsList);
         _searchDebounce = DispatcherQueue.CreateTimer();
         _searchDebounce.Interval = SearchPause;
         _searchDebounce.IsRepeating = false;
@@ -90,7 +92,7 @@ public sealed partial class MainPage : Page
         OnceLoaded(() =>
         {
             if ((ItemsList.SelectedItem ?? Visible.FirstOrDefault()) is { } row)
-                ItemsList.FocusRow(row);
+                GoTo(row);
             else if (_loading)
                 SetStatus(Strings.Get("Startup_Loading"));
             else
@@ -99,6 +101,13 @@ public sealed partial class MainPage : Page
                 SetStatus(EmptyText());
             }
         });
+
+    /// <summary>Selects <paramref name="row"/> and puts the focus on it, from where Shift then selects.</summary>
+    private void GoTo(object row)
+    {
+        ItemsList.FocusRow(row);
+        _range.StartAt(row);
+    }
 
     public void FocusSearch() => OnceLoaded(() => SearchBox.Focus(FocusState.Programmatic));
 
@@ -127,10 +136,12 @@ public sealed partial class MainPage : Page
             : (ItemsList.FocusedRow() as ItemViewModel)?.Id != focused;
         if (focused is not null && focusLeft)
         {
-            if ((RowOf(focused) ?? RowAfter(focused, before)) is { } row)
-                ItemsList.FocusRow(row, select: noneSelected);
-            else
+            if ((RowOf(focused) ?? RowAfter(focused, before)) is not { } row)
                 SearchBox.Focus(FocusState.Programmatic);
+            else if (noneSelected)
+                GoTo(row);
+            else
+                ItemsList.FocusRow(row, select: false);
         }
         else if (selected is not null && noneSelected)
         {

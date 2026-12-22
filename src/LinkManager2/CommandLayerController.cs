@@ -18,6 +18,8 @@ internal sealed class CommandLayerController
     {
         var foreground = GetForegroundWindow();
         _window.ShowFromTray();
+        if (!IsFree())
+            return;
         var dlg = new CommandLayerDialog { XamlRoot = await _window.ContentReadyAsync() };
         await dlg.ShowGuardedAsync();
         RecoverFocus();
@@ -27,7 +29,16 @@ internal sealed class CommandLayerController
     public async void AddLink()
     {
         _window.ShowFromTray();
-        await QuickAddAsync(string.Empty, string.Empty);
+        if (IsFree())
+            await QuickAddAsync(string.Empty, string.Empty);
+    }
+
+    /// <summary>Whether something can be opened, which it cannot over the dialog that is open: it says so.</summary>
+    private bool IsFree()
+    {
+        if (DialogHelper.IsOpen)
+            _window.SetStatus(Strings.Get("Layer_CloseDialogFirst"));
+        return !DialogHelper.IsOpen;
     }
 
     public async void SaveClipboard() => await SaveClipboardTargetAsync();
@@ -35,7 +46,7 @@ internal sealed class CommandLayerController
     public void Search()
     {
         _window.ShowFromTray();
-        if (!DialogHelper.IsOpen)
+        if (IsFree())
             _window.ShowMainPage()?.FocusSearch();
     }
 
@@ -87,10 +98,15 @@ internal sealed class CommandLayerController
         if (!await IsReadyToSaveAsync())
             return;
         var added = await LinkEditor.AddAsync(await _window.ContentReadyAsync(), title, value);
-        RecoverFocus();
         if (added is not { } saved)
+        {
+            RecoverFocus();
             return;
-        ShowSaved(saved.Message);
+        }
+        if (_window.RootFrame.Content is MainPage page)
+            page.ShowAdded(saved);
+        else
+            _window.SetStatus(saved.Message);
         Notifications.Show(
             Strings.Get(
                 saved.Outcome == WriteOutcome.Queued ? "Layer_NotificationQueued" : "Layer_NotificationSaved"
@@ -119,12 +135,6 @@ internal sealed class CommandLayerController
     /// <summary>Gives the focus to the list when it had none before the dialog, as when the app was opened for it.</summary>
     private void RecoverFocus() => (_window.RootFrame.Content as MainPage)?.RecoverFocus();
 
-    private void ShowSaved(string message)
-    {
-        (_window.RootFrame.Content as MainPage)?.ShowChanges();
-        _window.SetStatus(message);
-    }
-
     private async Task OpenClipboardTargetAsync()
     {
         if (await ReadClipboardAsync() is not { } target)
@@ -143,7 +153,7 @@ internal sealed class CommandLayerController
     private async Task SaveClipboardTargetAsync()
     {
         _window.ShowFromTray();
-        if (await IsReadyToSaveAsync() && await ReadClipboardAsync() is { } target)
+        if (IsFree() && await IsReadyToSaveAsync() && await ReadClipboardAsync() is { } target)
             await QuickAddAsync(
                 target.Type == ItemTypes.Path ? System.IO.Path.GetFileName(target.Value) : string.Empty,
                 target.Value

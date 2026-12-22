@@ -5,7 +5,7 @@ using Windows.System;
 namespace LinkManager2;
 
 /// <summary>Moves from the row with the focus to the next whose title starts with the letter or digit pressed, going round on repeats.</summary>
-internal sealed class TypeAheadNavigation(ListView list, Func<object, string> titleOf)
+internal sealed class TypeAheadNavigation(ListView list, Func<object, string> titleOf, Action<object> goTo)
 {
     /// <summary>Handles a key press; returns true when it moved to a row.</summary>
     public bool TrySelect(VirtualKey key)
@@ -16,7 +16,7 @@ internal sealed class TypeAheadNavigation(ListView list, Func<object, string> ti
         var current = list.FocusedRow() is { } row ? list.Items.IndexOf(row) : list.SelectedIndex;
         if (TypeAhead.Next(titles, current, initial) is not { } index)
             return false;
-        list.FocusRow(list.Items[index]);
+        goTo(list.Items[index]);
         return true;
     }
 

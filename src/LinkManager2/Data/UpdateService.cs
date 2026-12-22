@@ -61,6 +61,21 @@ public static class UpdateService
         }
     }
 
+    /// <summary>Applies the update a previous run downloaded, if there is one, and starts again with <paramref name="args"/>. Only the one instance open may ask, as it closes any other.</summary>
+    public static void ApplyDownloaded(string[] args)
+    {
+        try
+        {
+            var manager = Manager();
+            if (manager.UpdatePendingRestart is { } downloaded)
+                manager.ApplyUpdatesAndRestart(downloaded, args);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("update apply on start", ex);
+        }
+    }
+
     public static async Task<bool> ApplyAndRestartAsync()
     {
         try

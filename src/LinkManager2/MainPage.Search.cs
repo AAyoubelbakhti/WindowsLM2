@@ -21,9 +21,10 @@ public sealed partial class MainPage : Page
         if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
         {
             if (sender.Text != _filters.Search)
-                Search();
+                ApplySearch();
             return;
         }
+        _undoIsLatest = false;
         UpdateSuggestions(sender.Text);
         _searchDebounce.Start();
     }

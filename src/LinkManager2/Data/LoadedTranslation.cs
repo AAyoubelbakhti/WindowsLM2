@@ -17,7 +17,7 @@ internal static class LoadedTranslation
     /// <summary>The data folder holding the translation; tests point it elsewhere.</summary>
     internal static string Folder
     {
-        get => _folder ?? LocalPreferences.Folder;
+        get => _folder ?? DataFolder.Path;
         set => _folder = value;
     }
 

@@ -189,6 +189,9 @@
   <data name="AddEdit_CategoryCreated" xml:space="preserve">
     <value>Category created: {0}</value>
   </data>
+  <data name="AddEdit_CategoryNotCreated" xml:space="preserve">
+    <value>The category “{0}” could not be created. {1}</value>
+  </data>
   <data name="AddEdit_CreateCategoryButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Create category</value>
   </data>
@@ -245,6 +248,9 @@
   </data>
   <data name="AddEdit_TagCreated" xml:space="preserve">
     <value>Tag created: {0}</value>
+  </data>
+  <data name="AddEdit_TagNotCreated" xml:space="preserve">
+    <value>The tag “{0}” could not be created. {1}</value>
   </data>
   <data name="AddEdit_TagsHeading.Text" xml:space="preserve">
     <value>Tags</value>
@@ -434,6 +440,9 @@
   </data>
   <data name="Error_Offline" xml:space="preserve">
     <value>There is no connection to the server.</value>
+  </data>
+  <data name="Error_PathGone" xml:space="preserve">
+    <value>That file or folder no longer exists.</value>
   </data>
   <data name="Error_Session" xml:space="preserve">
     <value>The session has expired. Sign in again.</value>
@@ -672,6 +681,9 @@
   <data name="Layer_ClipboardReadError" xml:space="preserve">
     <value>Could not read the clipboard.</value>
   </data>
+  <data name="Layer_CloseDialogFirst" xml:space="preserve">
+    <value>Close the open dialog first.</value>
+  </data>
   <data name="Layer_Dialog.CloseButtonText" xml:space="preserve">
     <value>Cancel</value>
   </data>
@@ -831,8 +843,17 @@
   <data name="Main_Archived.Text" xml:space="preserve">
     <value>Archived…</value>
   </data>
+  <data name="Main_BulkArchiveQueued" xml:space="preserve">
+    <value>No connection: {0} links will be archived on the server once it is back.</value>
+  </data>
+  <data name="Main_BulkArchived" xml:space="preserve">
+    <value>{0} links archived. Ctrl+Z to undo.</value>
+  </data>
   <data name="Main_BulkBar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Actions on the selected links</value>
+  </data>
+  <data name="Main_BulkChanging" xml:space="preserve">
+    <value>Changing {0} links…</value>
   </data>
   <data name="Main_BulkCollection.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Create a public collection with the selected links</value>
@@ -864,6 +885,15 @@
   <data name="Main_BulkDeleteTitle" xml:space="preserve">
     <value>Delete several links</value>
   </data>
+  <data name="Main_BulkDeleting" xml:space="preserve">
+    <value>Deleting {0} links…</value>
+  </data>
+  <data name="Main_BulkFavoriteQueued" xml:space="preserve">
+    <value>No connection: {0} links will be marked as favorites once it is back.</value>
+  </data>
+  <data name="Main_BulkFavorited" xml:space="preserve">
+    <value>{0} links marked as favorites.</value>
+  </data>
   <data name="Main_BulkOpen.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Open the selected links</value>
   </data>
@@ -881,6 +911,15 @@
   </data>
   <data name="Main_BulkSelectedCount" xml:space="preserve">
     <value>{0} selected</value>
+  </data>
+  <data name="Main_BulkSomeGone" xml:space="preserve">
+    <value>Done. Some of those links had already been deleted on another device.</value>
+  </data>
+  <data name="Main_BulkUnfavoriteQueued" xml:space="preserve">
+    <value>No connection: {0} links will be removed from favorites once it is back.</value>
+  </data>
+  <data name="Main_BulkUnfavorited" xml:space="preserve">
+    <value>{0} links removed from favorites.</value>
   </data>
   <data name="Main_CheckLinks.Text" xml:space="preserve">
     <value>Check all links</value>
@@ -987,6 +1026,15 @@
   <data name="Main_MoreButton.Content" xml:space="preserve">
     <value>More</value>
   </data>
+  <data name="Main_OpenManyButton" xml:space="preserve">
+    <value>Open them</value>
+  </data>
+  <data name="Main_OpenManyConfirm" xml:space="preserve">
+    <value>{0} links will open at once.</value>
+  </data>
+  <data name="Main_OpenManyTitle" xml:space="preserve">
+    <value>Open several links</value>
+  </data>
   <data name="Main_OpenWeb.Text" xml:space="preserve">
     <value>Open the web version</value>
   </data>
@@ -1046,6 +1094,9 @@
   </data>
   <data name="Main_TranslationRemovedOnUpdate" xml:space="preserve">
     <value>The loaded translation was removed when the app was updated. It has to be loaded again.</value>
+  </data>
+  <data name="Main_UndoArchiveMany" xml:space="preserve">
+    <value>archive {0} links</value>
   </data>
   <data name="Main_UndoDeleteMany" xml:space="preserve">
     <value>delete {0} links</value>
@@ -1776,6 +1827,7 @@ Ctrl+E, in the list: edit
 Del, in the list: delete
 A letter or a number, in the list: go to the next title that starts with it
 Shift and the arrows, in the list: select several links in a row
+Ctrl and the arrows, in the list: move without changing the selection
 Ctrl and the space bar, in the list: add a link to the selection or take it out
 Shift+F10, in the list: more actions on the link
 Escape or Alt+Left arrow, in Settings: go back</value>
@@ -1852,7 +1904,7 @@ The update could not be downloaded automatically. Check the connection and resta
     <value>Update available</value>
   </data>
   <data name="Startup_UpdatePending" xml:space="preserve">
-    <value>Update pending. The app will update when the connection is back.</value>
+    <value>Update pending. The app will try again later.</value>
   </data>
   <data name="State_GoneMany" xml:space="preserve">
     <value>{0} changes that were waiting were to links deleted on another device.</value>
@@ -1874,6 +1926,9 @@ The update could not be downloaded automatically. Check the connection and resta
   </data>
   <data name="State_Renamed" xml:space="preserve">
     <value>There was already a link with that title, so it was saved as “{0}”.</value>
+  </data>
+  <data name="State_RenamedMany" xml:space="preserve">
+    <value>{0} links had a title that was already taken, so they were saved with a number after it.</value>
   </data>
   <data name="State_RenamedTitle" xml:space="preserve">
     <value>Link saved with another title</value>

@@ -13,7 +13,13 @@ public static class Program
     [STAThread]
     static void Main(string[] args)
     {
-        VelopackApp.Build().Run();
+        var isRestarted = false;
+        VelopackApp
+            .Build()
+            .SetAutoApplyOnStartup(false)
+            .OnRestarted(_ => isRestarted = true)
+            .OnBeforeUninstallFastCallback(_ => RemoveTraces())
+            .Run();
         AppLanguage.WaitForPrevious(args);
 
         var keyInstance = AppInstance.FindOrRegisterForKey("linkmanager");
@@ -22,6 +28,9 @@ public static class Program
             RedirectToPrimary(keyInstance);
             return;
         }
+        if (!isRestarted)
+            UpdateService.ApplyDownloaded(args);
+        DataFolder.Migrate();
 
         keyInstance.Activated += App.OnActivatedFromOtherInstance;
         AppLanguage.Apply();
@@ -37,6 +46,20 @@ public static class Program
                 _ = new App();
             }
         );
+    }
+
+    /// <summary>Takes away, as the app is uninstalled, what it left out of its folder.</summary>
+    private static void RemoveTraces()
+    {
+        try
+        {
+            StartupManager.SetEnabled(false);
+            DataFolder.Delete();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("uninstall", ex);
+        }
     }
 
     /// <summary>

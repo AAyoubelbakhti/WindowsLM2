@@ -25,15 +25,17 @@ public sealed partial class MainPage : Page
     {
         if (await LinkEditor.AddAsync(XamlRoot) is not { } saved)
             return;
-        RefreshVisible();
-        foreach (var row in Visible)
-            if (row.Id == saved.ItemId)
-            {
-                ItemsList.FocusRow(row);
-                break;
-            }
-        SetStatus(saved.Message);
+        ShowAdded(saved);
         await CompleteAsync(saved);
+    }
+
+    /// <summary>Shows a link just added, here or from outside the page, and says so.</summary>
+    internal void ShowAdded(LinkEditor.Saved saved)
+    {
+        RefreshVisible();
+        if (RowOf(saved.ItemId) is { } row && IsLoaded)
+            GoTo(row);
+        SetStatus(saved.Message);
     }
 
     private async void OnEditClick(object sender, RoutedEventArgs e)
@@ -59,40 +61,58 @@ public sealed partial class MainPage : Page
 
     private async void OnDeleteClick(object sender, RoutedEventArgs e) => await DeleteSelectedAsync();
 
-    /// <summary>Fits the menu to its row: only the actions chosen in the settings, and the words for the state it is in.</summary>
+    /// <summary>The actions, by their tag in the menu, that work on all the links selected and not on one alone.</summary>
+    private static readonly HashSet<string> ActionsOnSeveral = ["copy", "archive"];
+
+    /// <summary>Fits the menu to what is selected: only the actions chosen in the settings, those for several links when there are several, and the words for the state they are in.</summary>
     private void OnContextMenuOpening(object sender, object e)
     {
         var settings = App.State.Settings;
+        var several = ItemsList.SelectedItems.Count > 1;
         foreach (var entry in ItemContextMenu.Items)
             if (entry is MenuFlyoutItem { Tag: string action } item)
                 item.Visibility =
-                    settings?.IsActionVisible(action) ?? true
+                    (settings?.IsActionVisible(action) ?? true) && (!several || ActionsOnSeveral.Contains(action))
                         ? Visibility.Visible
                         : Visibility.Collapsed;
-        FavoriteMenuItem.Text = Strings.Get(
-            Current?.IsFavorite == true ? "Main_FavoriteRemove" : "Main_FavoriteAdd"
-        );
+        FavoriteMenuItem.Text = Strings.Get(AreAllFavorites ? "Main_FavoriteRemove" : "Main_FavoriteAdd");
         DeleteMenuItem.KeyboardAcceleratorTextOverride = Strings.Get("Key_Delete");
     }
 
+    private bool AreAllFavorites => SelectedItems.TrueForAll(row => row.IsFavorite);
+
+    /// <summary>Archives the links selected.</summary>
     private async void OnArchiveClick(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } row)
+        var items = SelectedItems.ConvertAll(row => ItemData.Of(row.Source));
+        if (items.Count == 0)
             return;
-        var item = ItemData.Of(row.Source);
+        var single = items.Count == 1 ? items[0].Title : null;
+        TellChanging(items.Count);
         await ChangeAsync(
-            [new ArchiveChange(item.Id, true)],
+            items.ConvertAll<ItemChange>(item => new ArchiveChange(item.Id, true)),
             new UndoAction(
-                Strings.Format("Actions_UndoArchive", item.Title),
-                [new ArchiveChange(item.Id, false, item)]
+                single is null
+                    ? Strings.Format("Main_UndoArchiveMany", items.Count)
+                    : Strings.Format("Actions_UndoArchive", single),
+                items.ConvertAll<ItemChange>(item => new ArchiveChange(item.Id, false, item))
             ),
-            Strings.Format("Actions_Archived", item.Title),
-            Strings.Format("Actions_ArchiveQueued", item.Title),
+            single is null ? Strings.Format("Main_BulkArchived", items.Count) : Strings.Format("Actions_Archived", single),
+            single is null
+                ? Strings.Format("Main_BulkArchiveQueued", items.Count)
+                : Strings.Format("Actions_ArchiveQueued", single),
             "Actions_ArchiveError"
         );
     }
 
-    private void OnOpenClick(object sender, RoutedEventArgs e) => OpenSelected();
+    /// <summary>Says that several links are being changed, which takes a while, as they go one by one.</summary>
+    private void TellChanging(int count)
+    {
+        if (count > 1)
+            SetStatus(Strings.Format("Main_BulkChanging", count));
+    }
+
+    private async void OnOpenClick(object sender, RoutedEventArgs e) => await OpenSelectedAsync();
 
     private static async void BumpUsage(Item item)
     {
@@ -124,16 +144,24 @@ public sealed partial class MainPage : Page
         }
     }
 
+    /// <summary>Marks the links selected as favorites or, when all of them are, takes that away.</summary>
     private async void OnFavoriteClick(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } row)
+        var favorite = !AreAllFavorites;
+        var rows = SelectedItems.FindAll(row => row.IsFavorite != favorite);
+        if (rows.Count == 0)
             return;
-        var favorite = !row.IsFavorite;
+        var single = rows.Count == 1 ? rows[0].Title : null;
+        TellChanging(rows.Count);
         await ChangeAsync(
-            [new FavoriteChange(row.Id, favorite)],
+            rows.ConvertAll<ItemChange>(row => new FavoriteChange(row.Id, favorite)),
             undo: null,
-            Strings.Format(favorite ? "Actions_Favorited" : "Actions_Unfavorited", row.Title),
-            Strings.Format(favorite ? "Actions_FavoriteQueued" : "Actions_UnfavoriteQueued", row.Title),
+            single is null
+                ? Strings.Format(favorite ? "Main_BulkFavorited" : "Main_BulkUnfavorited", rows.Count)
+                : Strings.Format(favorite ? "Actions_Favorited" : "Actions_Unfavorited", single),
+            single is null
+                ? Strings.Format(favorite ? "Main_BulkFavoriteQueued" : "Main_BulkUnfavoriteQueued", rows.Count)
+                : Strings.Format(favorite ? "Actions_FavoriteQueued" : "Actions_UnfavoriteQueued", single),
             "Actions_FavoriteError"
         );
     }

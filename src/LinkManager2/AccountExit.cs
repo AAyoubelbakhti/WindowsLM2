@@ -53,7 +53,7 @@ internal static class AccountExit
             Strings.Get("SignOut_PendingTitle"),
             Strings.Count("SignOut_PendingOne", "SignOut_PendingMany", changes),
             Strings.Get("SignOut_PendingConfirm"),
-            losesData: true
+            careful: true
         );
 
     /// <summary>

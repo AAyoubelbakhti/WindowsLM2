@@ -27,23 +27,34 @@ internal static class DialogHelper
         finally
         {
             IsOpen = false;
-            if (_afterClosing is { } action)
-                dialog.DispatcherQueue.TryEnqueue(() => action());
+            if (_afterClosing is { } actions)
+                dialog.DispatcherQueue.TryEnqueue(() => actions());
             _afterClosing = null;
         }
     }
 
     /// <summary>Runs <paramref name="action"/> once the dialog that is open closes and whoever opened it has gone on.</summary>
-    public static void AfterClosing(Action action) => _afterClosing = action;
+    public static void AfterClosing(Action action) => _afterClosing += action;
 
-    /// <summary>Asks before doing something. Enter does it, unless it <paramref name="losesData"/> for good, when Enter leaves it.</summary>
+    /// <summary>Waits until no dialog is open, as what comes up on its own has to.</summary>
+    public static async Task ClosedAsync()
+    {
+        while (IsOpen)
+        {
+            var closed = new TaskCompletionSource();
+            AfterClosing(closed.SetResult);
+            await closed.Task;
+        }
+    }
+
+    /// <summary>Asks before doing something. Enter does it, unless it is one to be <paramref name="careful"/> with, as it loses data for good or comes up on its own: then Enter leaves it.</summary>
     public static async Task<bool> ConfirmAsync(
         XamlRoot? root,
         string title,
         string message,
         string? primary = null,
         string? cancel = null,
-        bool losesData = false
+        bool careful = false
     )
     {
         primary ??= Strings.Get("Common_Accept");
@@ -55,7 +66,7 @@ internal static class DialogHelper
             Content = message,
             PrimaryButtonText = primary,
             CloseButtonText = cancel,
-            DefaultButton = losesData ? ContentDialogButton.Close : ContentDialogButton.Primary,
+            DefaultButton = careful ? ContentDialogButton.Close : ContentDialogButton.Primary,
         };
         return await dlg.ShowGuardedAsync() == ContentDialogResult.Primary;
     }

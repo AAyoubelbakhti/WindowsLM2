@@ -10,6 +10,8 @@
   <ItemGroup>
     <Compile Include="..\..\src\LinkManager2\FilterState.cs" Link="FilterState.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\AtomicFile.cs" Link="AtomicFile.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\BrowserAddress.cs" Link="BrowserAddress.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\DataFolder.cs" Link="DataFolder.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\IItemServer.cs" Link="IItemServer.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\ImportReader.cs" Link="ImportReader.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\ItemChange.cs" Link="ItemChange.cs" />

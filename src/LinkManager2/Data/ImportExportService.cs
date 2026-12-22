@@ -133,7 +133,7 @@ public static class ImportExportService
                 category = i.CategoryId is null ? null : categories.GetValueOrDefault(i.CategoryId),
                 tags = state.TagsOf(i.Id).Where(tags.ContainsKey).Select(id => tags[id]),
                 favorite = i.IsFavorite,
-                created_at = i.CreatedAt.ToString("O"),
+                created_at = i.CreatedAt?.ToString("O"),
             }),
         };
         var text = JsonSerializer.Serialize(payload, Indented);

@@ -21,42 +21,47 @@ public sealed class ItemsRepository : IItemServer
 
     private string UserId => _client.Auth.CurrentUser?.Id ?? throw new NoSessionException();
 
-    public Task<IReadOnlyList<Item>> ListAsync(CancellationToken ct = default) =>
-        ReadAllAsync(
-            () =>
-                _client
-                    .From<Item>()
-                    .Filter("archived_at", Operator.Is, "null")
-                    .Order("title", Ordering.Ascending)
-                    .Order("id", Ordering.Ascending),
-            ct
+    public async Task<IReadOnlyList<Item>> ListAsync(CancellationToken ct = default) =>
+        ByName(
+            await ReadAllAsync(() => _client.From<Item>().Filter("archived_at", Operator.Is, "null"), "id", i => i.Id, ct),
+            i => i.Title
         );
 
-    public Task<IReadOnlyList<Item>> ListArchivedAsync(CancellationToken ct = default) =>
-        ReadAllAsync(
-            () =>
-                _client
-                    .From<Item>()
-                    .Not("archived_at", Operator.Is, "null")
-                    .Order("title", Ordering.Ascending)
-                    .Order("id", Ordering.Ascending),
-            ct
+    public async Task<IReadOnlyList<Item>> ListArchivedAsync(CancellationToken ct = default) =>
+        ByName(
+            await ReadAllAsync(() => _client.From<Item>().Not("archived_at", Operator.Is, "null"), "id", i => i.Id, ct),
+            i => i.Title
         );
 
-    /// <summary>Every row of <paramref name="query"/>, page by page; its order has to tell any two rows apart, or a page could repeat or miss some.</summary>
+    private static IReadOnlyList<T> ByName<T>(IEnumerable<T> rows, Func<T, string> name) =>
+        [.. rows.OrderBy(name, StringComparer.CurrentCultureIgnoreCase)];
+
+    /// <summary>
+    /// Every row of <paramref name="query"/>, in pages that each start at the last <paramref name="key"/> of the one before,
+    /// which <paramref name="column"/> has: rows added or deleted meanwhile neither repeat nor hide any other.
+    /// </summary>
     private static async Task<IReadOnlyList<T>> ReadAllAsync<T>(
         Func<IPostgrestTable<T>> query,
-        CancellationToken ct
+        string column,
+        Func<T, string> key,
+        CancellationToken ct,
+        Func<T, object>? identity = null
     )
         where T : BaseModel, new()
     {
         var rows = new List<T>();
+        var seen = new HashSet<object>();
+        string? last = null;
         while (true)
         {
-            var page = (await query().Range(rows.Count, rows.Count + PageSize - 1).Get(ct)).Models;
-            rows.AddRange(page);
-            if (page.Count < PageSize)
+            var asked = query().Order(column, Ordering.Ascending).Limit(PageSize);
+            if (last is not null)
+                asked = asked.Filter(column, Operator.GreaterThanOrEqual, last);
+            var page = (await asked.Get(ct)).Models;
+            rows.AddRange(page.Where(row => seen.Add(identity is null ? key(row) : identity(row))));
+            if (page.Count < PageSize || key(page[^1]) == last)
                 return rows;
+            last = key(page[^1]);
         }
     }
 
@@ -117,11 +122,8 @@ public sealed class ItemsRepository : IItemServer
     public Task BumpUsageAsync(string itemId, CancellationToken ct = default) =>
         _client.Rpc("bump_usage", new Dictionary<string, object> { ["item_id"] = itemId });
 
-    public Task<IReadOnlyList<Category>> ListCategoriesAsync(CancellationToken ct = default) =>
-        ReadAllAsync(
-            () => _client.From<Category>().Order("name", Ordering.Ascending).Order("id", Ordering.Ascending),
-            ct
-        );
+    public async Task<IReadOnlyList<Category>> ListCategoriesAsync(CancellationToken ct = default) =>
+        ByName(await ReadAllAsync(() => _client.From<Category>(), "id", c => c.Id, ct), c => c.Name);
 
     public async Task<Category> AddCategoryAsync(string name, CancellationToken ct = default)
     {
@@ -150,11 +152,8 @@ public sealed class ItemsRepository : IItemServer
             .Delete(cancellationToken: ct);
     }
 
-    public Task<IReadOnlyList<Tag>> ListTagsAsync(CancellationToken ct = default) =>
-        ReadAllAsync(
-            () => _client.From<Tag>().Order("name", Ordering.Ascending).Order("id", Ordering.Ascending),
-            ct
-        );
+    public async Task<IReadOnlyList<Tag>> ListTagsAsync(CancellationToken ct = default) =>
+        ByName(await ReadAllAsync(() => _client.From<Tag>(), "id", t => t.Id, ct), t => t.Name);
 
     public async Task<Tag> AddTagAsync(string name, CancellationToken ct = default)
     {
@@ -193,18 +192,11 @@ public sealed class ItemsRepository : IItemServer
     }
 
     public Task<IReadOnlyList<ItemTag>> ListAllItemTagsAsync(CancellationToken ct = default) =>
-        ReadAllAsync(
-            () =>
-                _client
-                    .From<ItemTag>()
-                    .Order("item_id", Ordering.Ascending)
-                    .Order("tag_id", Ordering.Ascending),
-            ct
-        );
+        ReadAllAsync(() => _client.From<ItemTag>(), "item_id", t => t.ItemId, ct, t => (t.ItemId, t.TagId));
 
     /// <summary>
-    /// Adds the tags the item lacks before taking away those it should not have, so a failure in between never leaves it
-    /// without them. A tag deleted meanwhile is left out: the server refuses it as it would one of another user.
+    /// Leaves the item with exactly these tags, but those deleted meanwhile. It adds the ones it lacks before taking away
+    /// those it should not have, so a failure in between never leaves it without them.
     /// </summary>
     public async Task SetItemTagsAsync(
         string itemId,
@@ -213,22 +205,49 @@ public sealed class ItemsRepository : IItemServer
     )
     {
         var current = await GetItemTagIdsAsync(itemId, ct);
-        var missing = tagIds.Except(current).ToList();
-        if (missing.Count > 0)
-        {
-            var existing = (await ListTagsAsync(ct)).Select(t => t.Id);
-            foreach (var tagId in missing.Intersect(existing))
-                await _client
-                    .From<ItemTag>()
-                    .Insert(new ItemTag { ItemId = itemId, TagId = tagId }, cancellationToken: ct);
-        }
-        foreach (var tagId in current.Except(tagIds))
+        await AddItemTagsAsync(itemId, [.. tagIds.Except(current)], ct);
+        var extra = current.Except(tagIds).ToList();
+        if (extra.Count > 0)
             await _client
                 .From<ItemTag>()
                 .Filter("item_id", Operator.Equals, itemId)
-                .Filter("tag_id", Operator.Equals, tagId)
+                .Filter("tag_id", Operator.In, extra)
                 .Delete(cancellationToken: ct);
     }
+
+    /// <summary>Adds them all at once. The server refuses the lot when one was deleted, as it would one of another user, and only then are they looked up.</summary>
+    public async Task AddItemTagsAsync(
+        string itemId,
+        IReadOnlyCollection<string> tagIds,
+        CancellationToken ct = default
+    )
+    {
+        try
+        {
+            await PutTagsAsync(itemId, tagIds, ct);
+        }
+        catch (Exception ex) when (SyncErrors.Of(ex) is SyncProblem.Rejected or SyncProblem.MissingReference)
+        {
+            var existing = (await ListTagsAsync(ct)).Select(t => t.Id);
+            await PutTagsAsync(itemId, [.. tagIds.Intersect(existing)], ct);
+        }
+    }
+
+    private Task PutTagsAsync(string itemId, IReadOnlyCollection<string> tagIds, CancellationToken ct) =>
+        tagIds.Count == 0
+            ? Task.CompletedTask
+            : _client
+                .From<ItemTag>()
+                .Upsert(
+                    [.. tagIds.Select(id => new ItemTag { ItemId = itemId, TagId = id })],
+                    new QueryOptions
+                    {
+                        OnConflict = "item_id,tag_id",
+                        DuplicateResolution = QueryOptions.DuplicateResolutionType.IgnoreDuplicates,
+                        Returning = QueryOptions.ReturnType.Minimal,
+                    },
+                    ct
+                );
 
     public async Task<IReadOnlyList<ItemHistoryEntry>> ListHistoryAsync(
         string itemId,

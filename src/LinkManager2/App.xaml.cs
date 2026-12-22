@@ -45,15 +45,10 @@ public partial class App : Application
     {
         try
         {
-            var dir = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LinkManager"
-            );
-            System.IO.Directory.CreateDirectory(dir);
             var text = $"{DateTime.Now:O}\n{ex}";
             if (text.Length > MaxCrashLogChars)
                 text = text[..MaxCrashLogChars];
-            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "crash.log"), text);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(DataFolder.Path, "crash.log"), text);
         }
         catch { }
     }

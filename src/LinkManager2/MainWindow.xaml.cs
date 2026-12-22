@@ -72,12 +72,17 @@ public sealed partial class MainWindow : Window
         AppWindow.Changed += OnAppWindowChanged;
     }
 
-    /// <summary>Keeps the window from getting smaller than its dialogs, whatever the scale of the display.</summary>
+    private double _minimumScale;
+
+    /// <summary>Keeps the window from getting smaller than its dialogs, whatever the scale of the display it is on.</summary>
     private void KeepUsableSize()
     {
         if (AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter presenter)
             return;
         var scale = GetDpiForWindow(WindowNative.GetWindowHandle(this)) / DefaultDpi;
+        if (scale == _minimumScale)
+            return;
+        _minimumScale = scale;
         presenter.PreferredMinimumWidth = (int)(MinWidth * scale);
         presenter.PreferredMinimumHeight = (int)(MinHeight * scale);
     }
@@ -149,6 +154,7 @@ public sealed partial class MainWindow : Window
     {
         if (!args.DidPositionChange && !args.DidSizeChange)
             return;
+        KeepUsableSize();
         if (!sender.IsVisible)
             return;
         if (
@@ -309,6 +315,8 @@ public sealed partial class MainWindow : Window
     {
         IsActive = args.WindowActivationState != WindowActivationState.Deactivated;
         TellStartupNotices();
+        if (IsActive)
+            (RootFrameControl.Content as MainPage)?.SyncIfStale();
     }
 
     private void OnNavigated(object sender, NavigationEventArgs args)

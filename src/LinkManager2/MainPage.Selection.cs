@@ -27,8 +27,10 @@ public sealed partial class MainPage : Page
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_refreshing)
-            ShowSelection();
+        if (_refreshing)
+            return;
+        _range.Forget();
+        ShowSelection();
     }
 
     /// <summary>Shows the actions on several links while there are several selected, and says so when they come up.</summary>
@@ -79,6 +81,11 @@ public sealed partial class MainPage : Page
                 await EditAsync(edited.Source);
             return;
         }
+        if (RangeSelection.Moves(e.Key))
+        {
+            e.Handled = IsDown(VirtualKey.Shift) && TryExtendSelection(e.Key);
+            return;
+        }
         switch (e.Key)
         {
             case VirtualKey.Enter:
@@ -86,7 +93,7 @@ public sealed partial class MainPage : Page
                 if (e.KeyStatus.WasKeyDown)
                     return;
                 SelectFocused();
-                OpenSelected();
+                await OpenSelectedAsync();
                 break;
             case VirtualKey.Delete:
                 e.Handled = true;
@@ -101,12 +108,22 @@ public sealed partial class MainPage : Page
         }
     }
 
+    private bool TryExtendSelection(VirtualKey key)
+    {
+        _refreshing = true;
+        var extended = _range.TryExtend(key);
+        _refreshing = false;
+        if (extended)
+            ShowSelection();
+        return extended;
+    }
+
     private static bool IsDown(VirtualKey key) =>
         Microsoft
             .UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(key)
             .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
 
-    private void OnItemDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => OpenSelected();
+    private async void OnItemDoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => await OpenSelectedAsync();
 
     /// <summary>Selects the row the menu is asked for, under the pointer or with the focus, unless it is one of several selected, which the menu then acts on.</summary>
     private void OnContextRequested(UIElement sender, ContextRequestedEventArgs args)
@@ -117,7 +134,7 @@ public sealed partial class MainPage : Page
             MakeCurrent(row);
     }
 
-    private void OnBulkOpenClick(object sender, RoutedEventArgs e) => OpenSelected();
+    private async void OnBulkOpenClick(object sender, RoutedEventArgs e) => await OpenSelectedAsync();
 
     private void OnBulkCopyClick(object sender, RoutedEventArgs e) => CopySelected();
 
@@ -126,11 +143,14 @@ public sealed partial class MainPage : Page
     private async void OnBulkCollectionClick(object sender, RoutedEventArgs e) =>
         await CreateCollectionAsync(SelectedItems);
 
-    /// <summary>Opens the links selected; when there are several, it says how many could be opened.</summary>
-    private void OpenSelected()
+    /// <summary>How many links open at once without asking: more are seldom what the user wants, and slow the computer down.</summary>
+    private const int ManyToOpen = 10;
+
+    /// <summary>Opens the links selected, asking first when they are many; when there are several, it says how many could be opened.</summary>
+    private async Task OpenSelectedAsync()
     {
         var rows = SelectedItems;
-        if (rows.Count == 0)
+        if (rows.Count == 0 || rows.Count > ManyToOpen && !await AcceptsOpeningAsync(rows.Count))
             return;
         var errors = rows.Select(Open).OfType<string>().ToList();
         SetStatus(
@@ -139,6 +159,14 @@ public sealed partial class MainPage : Page
                 : errors.FirstOrDefault() ?? Strings.Format("Actions_Opened", rows[0].Title)
         );
     }
+
+    private Task<bool> AcceptsOpeningAsync(int count) =>
+        DialogHelper.ConfirmAsync(
+            XamlRoot,
+            Strings.Get("Main_OpenManyTitle"),
+            Strings.Format("Main_OpenManyConfirm", count),
+            Strings.Get("Main_OpenManyButton")
+        );
 
     /// <summary>Opens a link and returns what went wrong, or null.</summary>
     private static string? Open(ItemViewModel row)
@@ -164,8 +192,8 @@ public sealed partial class MainPage : Page
         try
         {
             ItemActions.Copy(string.Join(Environment.NewLine, rows.Select(row => row.Value)));
-            foreach (var row in rows)
-                BumpUsage(row.Source);
+            if (rows.Count == 1)
+                BumpUsage(rows[0].Source);
             SetStatus(
                 rows.Count == 1
                     ? Strings.Format("Actions_Copied", rows[0].Title)
@@ -202,9 +230,12 @@ public sealed partial class MainPage : Page
                 : Strings.Format("Actions_UndoDelete", single),
             items.ConvertAll<ItemChange>(i => new InsertChange(
                 ItemData.Of(i),
-                App.State.TagsOf(i.Id)
+                App.State.TagsOf(i.Id),
+                Restores: true
             ))
         );
+        if (single is null)
+            SetStatus(Strings.Format("Main_BulkDeleting", items.Count));
         await ChangeAsync(
             items.ConvertAll<ItemChange>(i => new DeleteChange(i.Id)),
             undo,

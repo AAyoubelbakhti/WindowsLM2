@@ -189,6 +189,9 @@
   <data name="AddEdit_CategoryCreated" xml:space="preserve">
     <value>Categoría creada: {0}</value>
   </data>
+  <data name="AddEdit_CategoryNotCreated" xml:space="preserve">
+    <value>No se ha podido crear la categoría «{0}». {1}</value>
+  </data>
   <data name="AddEdit_CreateCategoryButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Crear categoría</value>
   </data>
@@ -245,6 +248,9 @@
   </data>
   <data name="AddEdit_TagCreated" xml:space="preserve">
     <value>Etiqueta creada: {0}</value>
+  </data>
+  <data name="AddEdit_TagNotCreated" xml:space="preserve">
+    <value>No se ha podido crear la etiqueta «{0}». {1}</value>
   </data>
   <data name="AddEdit_TagsHeading.Text" xml:space="preserve">
     <value>Etiquetas</value>
@@ -434,6 +440,9 @@
   </data>
   <data name="Error_Offline" xml:space="preserve">
     <value>No hay conexión con el servidor.</value>
+  </data>
+  <data name="Error_PathGone" xml:space="preserve">
+    <value>Ese archivo o carpeta ya no existe.</value>
   </data>
   <data name="Error_Session" xml:space="preserve">
     <value>La sesión ha caducado. Hay que volver a iniciar sesión.</value>
@@ -672,6 +681,9 @@
   <data name="Layer_ClipboardReadError" xml:space="preserve">
     <value>No se ha podido leer el portapapeles.</value>
   </data>
+  <data name="Layer_CloseDialogFirst" xml:space="preserve">
+    <value>Antes hay que cerrar el diálogo que está abierto.</value>
+  </data>
   <data name="Layer_Dialog.CloseButtonText" xml:space="preserve">
     <value>Cancelar</value>
   </data>
@@ -831,8 +843,17 @@
   <data name="Main_Archived.Text" xml:space="preserve">
     <value>Archivados…</value>
   </data>
+  <data name="Main_BulkArchiveQueued" xml:space="preserve">
+    <value>Sin conexión: {0} enlaces se archivarán en el servidor al recuperarla.</value>
+  </data>
+  <data name="Main_BulkArchived" xml:space="preserve">
+    <value>Archivados {0} enlaces. Ctrl+Z para deshacer.</value>
+  </data>
   <data name="Main_BulkBar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Acciones con los enlaces seleccionados</value>
+  </data>
+  <data name="Main_BulkChanging" xml:space="preserve">
+    <value>Cambiando {0} enlaces…</value>
   </data>
   <data name="Main_BulkCollection.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Crear una colección pública con los seleccionados</value>
@@ -864,6 +885,15 @@
   <data name="Main_BulkDeleteTitle" xml:space="preserve">
     <value>Borrar varios enlaces</value>
   </data>
+  <data name="Main_BulkDeleting" xml:space="preserve">
+    <value>Borrando {0} enlaces…</value>
+  </data>
+  <data name="Main_BulkFavoriteQueued" xml:space="preserve">
+    <value>Sin conexión: {0} enlaces se marcarán como favoritos al recuperarla.</value>
+  </data>
+  <data name="Main_BulkFavorited" xml:space="preserve">
+    <value>Marcados como favoritos {0} enlaces.</value>
+  </data>
   <data name="Main_BulkOpen.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Abrir los seleccionados</value>
   </data>
@@ -881,6 +911,15 @@
   </data>
   <data name="Main_BulkSelectedCount" xml:space="preserve">
     <value>{0} seleccionados</value>
+  </data>
+  <data name="Main_BulkSomeGone" xml:space="preserve">
+    <value>Hecho. Algunos de esos enlaces ya se habían borrado en otro dispositivo.</value>
+  </data>
+  <data name="Main_BulkUnfavoriteQueued" xml:space="preserve">
+    <value>Sin conexión: {0} enlaces se quitarán de favoritos al recuperarla.</value>
+  </data>
+  <data name="Main_BulkUnfavorited" xml:space="preserve">
+    <value>Quitados de favoritos {0} enlaces.</value>
   </data>
   <data name="Main_CheckLinks.Text" xml:space="preserve">
     <value>Comprobar todos los enlaces</value>
@@ -987,6 +1026,15 @@
   <data name="Main_MoreButton.Content" xml:space="preserve">
     <value>Más</value>
   </data>
+  <data name="Main_OpenManyButton" xml:space="preserve">
+    <value>Abrirlos</value>
+  </data>
+  <data name="Main_OpenManyConfirm" xml:space="preserve">
+    <value>Se abrirán {0} enlaces a la vez.</value>
+  </data>
+  <data name="Main_OpenManyTitle" xml:space="preserve">
+    <value>Abrir varios enlaces</value>
+  </data>
   <data name="Main_OpenWeb.Text" xml:space="preserve">
     <value>Abrir la versión web</value>
   </data>
@@ -1046,6 +1094,9 @@
   </data>
   <data name="Main_TranslationRemovedOnUpdate" xml:space="preserve">
     <value>La traducción cargada se ha quitado al actualizar la app. Hay que volver a cargarla.</value>
+  </data>
+  <data name="Main_UndoArchiveMany" xml:space="preserve">
+    <value>archivar {0} enlaces</value>
   </data>
   <data name="Main_UndoDeleteMany" xml:space="preserve">
     <value>borrar {0} enlaces</value>
@@ -1776,6 +1827,7 @@ Ctrl+E, en la lista: editar
 Supr, en la lista: borrar
 Una letra o un número, en la lista: ir al siguiente título que empieza así
 Mayús y las flechas, en la lista: seleccionar varios enlaces seguidos
+Ctrl y las flechas, en la lista: moverse sin cambiar la selección
 Ctrl y la barra espaciadora, en la lista: añadir un enlace a la selección o quitarlo
 Mayús+F10, en la lista: más acciones con el enlace
 Escape o Alt+Flecha izquierda, en Ajustes: volver</value>
@@ -1852,7 +1904,7 @@ No se pudo descargar la actualización automáticamente. Hay que comprobar la co
     <value>Actualización disponible</value>
   </data>
   <data name="Startup_UpdatePending" xml:space="preserve">
-    <value>Actualización pendiente. La app se actualizará al recuperar conexión.</value>
+    <value>Actualización pendiente. La app volverá a intentarlo más tarde.</value>
   </data>
   <data name="State_GoneMany" xml:space="preserve">
     <value>{0} cambios pendientes eran de enlaces borrados en otro dispositivo.</value>
@@ -1874,6 +1926,9 @@ No se pudo descargar la actualización automáticamente. Hay que comprobar la co
   </data>
   <data name="State_Renamed" xml:space="preserve">
     <value>Ya había un enlace con ese título, así que se ha guardado como «{0}».</value>
+  </data>
+  <data name="State_RenamedMany" xml:space="preserve">
+    <value>{0} enlaces tenían un título que ya existía, así que se han guardado con un número detrás.</value>
   </data>
   <data name="State_RenamedTitle" xml:space="preserve">
     <value>Enlace guardado con otro título</value>

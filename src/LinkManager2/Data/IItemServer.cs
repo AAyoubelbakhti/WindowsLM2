@@ -9,8 +9,8 @@ public interface IItemServer
     /// <summary>Adds <paramref name="item"/> with the id it brings; one already there with that id stays as it is, so asking twice is harmless.</summary>
     Task InsertAsync(Item item, CancellationToken ct = default);
 
-    /// <summary>Leaves the item with exactly these tags, except those that no longer exist.</summary>
-    Task SetItemTagsAsync(string itemId, IReadOnlyCollection<string> tagIds, CancellationToken ct = default);
+    /// <summary>Puts these tags on the item, besides those it has, except those that no longer exist.</summary>
+    Task AddItemTagsAsync(string itemId, IReadOnlyCollection<string> tagIds, CancellationToken ct = default);
 
     /// <exception cref="ItemGoneException">The item no longer exists.</exception>
     Task UpdateAsync(string id, ItemFields fields, CancellationToken ct = default);

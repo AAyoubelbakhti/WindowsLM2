@@ -46,7 +46,7 @@ public sealed class AppState
     public bool LostCache => _cache.ReplacesDamaged;
 
     private readonly LocalCache _cache = LocalCache.Open(
-        Path.Combine(LocalPreferences.Folder, "cache.db")
+        Path.Combine(DataFolder.Path, "cache.db")
     );
     private readonly ItemsRepository _repo = new();
     private readonly SessionRetry _session;
@@ -63,8 +63,12 @@ public sealed class AppState
         _session = new SessionRetry(RenewSessionAsync);
         _store = new ItemStore(_repo, _cache, () => Auth.CurrentUser?.Id, _session);
         _store.Settled += TellSettled;
+        _store.Delayed += () => Delayed?.Invoke();
         Auth.SignedOut += () => SessionEnded?.Invoke();
     }
+
+    /// <summary>Raised when changes have to wait because the server cannot be asked for now.</summary>
+    public event Action? Delayed;
 
     /// <summary>Raised when the server no longer takes the session and gives no other, whatever was being asked.</summary>
     public event Action? SessionEnded;
@@ -323,8 +327,13 @@ public sealed class AppState
     /// <summary>What did not go as asked, with the text of its title. A change the server keeps refusing is told once, though it is tried again each time.</summary>
     private IEnumerable<(string TitleKey, string Text)> Surprises(SyncReport report)
     {
-        foreach (var title in report.Renamed)
-            yield return ("State_RenamedTitle", Strings.Format("State_Renamed", title));
+        if (report.Renamed.Count > 0)
+            yield return (
+                "State_RenamedTitle",
+                report.Renamed.Count == 1
+                    ? Strings.Format("State_Renamed", report.Renamed[0])
+                    : Strings.Format("State_RenamedMany", report.Renamed.Count)
+            );
         if (report.Gone > 0)
             yield return ("State_GoneTitle", Strings.Count("State_GoneOne", "State_GoneMany", report.Gone));
         var refused = report.Refused.Count(p => _toldRefused.Add(p.Id));

@@ -2,11 +2,14 @@ using Microsoft.Data.Sqlite;
 
 namespace LinkManager2.Data;
 
-/// <summary>Whether a change reached the server or waits on this device.</summary>
+/// <summary>Whether changes reached the server or wait on this device.</summary>
 public enum WriteOutcome
 {
     Done,
     Queued,
+
+    /// <summary>All reached the server but those to items that no longer exist.</summary>
+    SomeGone,
 }
 
 /// <summary>What sending the queue did, for the app to tell.</summary>
@@ -17,8 +20,11 @@ public sealed class SyncReport
     /// <summary>The titles given to the items whose own was taken.</summary>
     public List<string> Renamed { get; } = [];
 
-    /// <summary>How many changes were to items that no longer exist.</summary>
+    /// <summary>How many changes that were waiting were to items that no longer exist.</summary>
     public int Gone { get; set; }
+
+    /// <summary>Whether an item among several that were asked to change no longer exists.</summary>
+    public bool IsAskedGone { get; set; }
 
     /// <summary>The changes the server refuses, which stay in the queue.</summary>
     public List<PendingChange> Refused { get; } = [];
@@ -61,6 +67,9 @@ public sealed class ItemStore(
 
     /// <summary>Raised once changes that were waiting were sent, dropped or refused, with what became of them.</summary>
     public event Action<SyncReport>? Settled;
+
+    /// <summary>Raised when changes have to wait because the server cannot be asked for now.</summary>
+    public event Action? Delayed;
 
     public IReadOnlyList<Item> Items => _items;
 
@@ -111,7 +120,8 @@ public sealed class ItemStore(
 
     /// <summary>
     /// Makes <paramref name="changes"/>, after any that were waiting. One the server refuses is not kept, as whoever
-    /// asked is there to correct it: the refusal is thrown, with the changes before it done.
+    /// asked is there to correct it: the refusal is thrown, with the changes before it done. When they are several, one to
+    /// an item that is gone does not stop the rest.
     /// </summary>
     public async Task<WriteOutcome> ApplyAsync(params IReadOnlyList<ItemChange> changes)
     {
@@ -121,8 +131,10 @@ public sealed class ItemStore(
         _awaited.UnionWith(own);
         try
         {
-            await SendAsync(user, own, report);
-            return own.Any(IsPending) ? WriteOutcome.Queued : WriteOutcome.Done;
+            await SendAsync(user, own, own, report);
+            if (own.Any(IsPending))
+                return WriteOutcome.Queued;
+            return report.IsAskedGone ? WriteOutcome.SomeGone : WriteOutcome.Done;
         }
         finally
         {
@@ -135,19 +147,19 @@ public sealed class ItemStore(
     /// <summary>Makes <paramref name="changes"/> that no one is there to correct, as those that were waiting: what the server refuses is settled or stays in the queue instead of being thrown.</summary>
     public Task<SyncReport> SettleAsync(IReadOnlyList<ItemChange> changes)
     {
-        cache.Enqueue(RequireUser(), changes);
-        return SendWaitingAsync();
+        var asked = cache.Enqueue(RequireUser(), changes).Select(c => c.Id).ToHashSet();
+        return SendWaitingAsync(asked);
     }
 
     /// <summary>Sends what was waiting. The changes a refusal would lose are settled instead: a taken title gets a number, and a category that is gone is left out.</summary>
-    public async Task FlushAsync() => Tell(await SendWaitingAsync());
+    public async Task FlushAsync() => Tell(await SendWaitingAsync([]));
 
-    private async Task<SyncReport> SendWaitingAsync()
+    private async Task<SyncReport> SendWaitingAsync(HashSet<long> asked)
     {
         var report = new SyncReport();
         if (currentUser() is not { } user || Pending(user).Count == 0)
             return report;
-        await SendAsync(user, [], report);
+        await SendAsync(user, [], asked, report);
         Show(user, _saved);
         return report;
     }
@@ -162,15 +174,15 @@ public sealed class ItemStore(
     /// <summary>
     /// Sends the user's queue in order, taking each change off it once it is done, until one cannot go for now. Those
     /// numbered in <paramref name="own"/> throw when refused; the rest are settled, as <paramref name="report"/> tells. While
-    /// others are sending they take turns, a change each, and those with changes of their own send only what their items
-    /// need, so that no one waits for a long import.
+    /// others are sending they take turns, a change each, and those who <paramref name="asked"/> for some send only what
+    /// their items need, so that no one waits for a long import.
     /// </summary>
-    private async Task SendAsync(string user, HashSet<long> own, SyncReport report)
+    private async Task SendAsync(string user, HashSet<long> own, HashSet<long> asked, SyncReport report)
     {
         var queue = Pending(user);
-        if (_senders > 0 && own.Count > 0)
+        if (_senders > 0 && asked.Count > 0)
         {
-            var items = queue.Where(p => own.Contains(p.Id)).Select(p => p.Change.ItemId).ToHashSet();
+            var items = queue.Where(p => asked.Contains(p.Id)).Select(p => p.Change.ItemId).ToHashSet();
             queue = [.. queue.Where(p => items.Contains(p.Change.ItemId))];
         }
         var closedItems = new HashSet<string>();
@@ -192,7 +204,10 @@ public sealed class ItemStore(
                         ? SyncProblem.Rejected
                         : await SendNextAsync(pending, queue, user, own, report);
                     if (problem is SyncProblem.Offline or SyncProblem.SessionExpired)
+                    {
+                        Delayed?.Invoke();
                         return;
+                    }
                     if (IsRefusal(problem))
                         closedItems.Add(pending.Change.ItemId);
                 }
@@ -231,7 +246,11 @@ public sealed class ItemStore(
         if (problem == SyncProblem.ItemGone)
         {
             Forget(next.Id);
-            report.Gone++;
+            _saved.RemoveAll(i => i.Id == next.Change.ItemId);
+            if (own.Contains(next.Id))
+                report.IsAskedGone = true;
+            else
+                report.Gone++;
         }
         else if (IsRefusal(problem))
         {
@@ -282,7 +301,8 @@ public sealed class ItemStore(
         catch (Exception ex)
         {
             var problem = SyncErrors.Of(ex);
-            if (isOwn && problem is not (SyncProblem.Offline or SyncProblem.SessionExpired))
+            var isOneOfSeveral = own.Count > 1 && problem == SyncProblem.ItemGone;
+            if (isOwn && !isOneOfSeveral && problem is not (SyncProblem.Offline or SyncProblem.SessionExpired))
             {
                 foreach (var id in own)
                     Forget(id);

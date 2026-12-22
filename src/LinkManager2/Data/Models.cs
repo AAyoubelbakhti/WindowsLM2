@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Supabase.Postgrest.Attributes;
 using Supabase.Postgrest.Models;
 
@@ -58,8 +59,9 @@ public class Item : BaseModel
     [Column("archived_at")]
     public DateTime? ArchivedAt { get; set; }
 
-    [Column("created_at")]
-    public DateTime CreatedAt { get; set; }
+    /// <summary>Null to have the server put the date as it adds the item.</summary>
+    [Column("created_at", JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? CreatedAt { get; set; }
 
     [Column("updated_at", ignoreOnInsert: true, ignoreOnUpdate: true)]
     public DateTime UpdatedAt { get; set; }

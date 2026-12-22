@@ -18,7 +18,7 @@ public sealed record ItemData
     public string? LinkStatus { get; init; }
     public int? LinkHttpCode { get; init; }
     public DateTime? LinkCheckedAt { get; init; }
-    public DateTime CreatedAt { get; init; }
+    public DateTime? CreatedAt { get; init; }
     public DateTime UpdatedAt { get; init; }
 
     public static ItemData Of(Item item) =>

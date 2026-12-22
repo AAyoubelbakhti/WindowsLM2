@@ -23,21 +23,7 @@ public sealed class LocalPreferences
     public int? WindowWidth { get; set; }
     public int? WindowHeight { get; set; }
 
-    /// <summary>This device's data folder, created if missing.</summary>
-    public static string Folder
-    {
-        get
-        {
-            var dir = System.IO.Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LinkManager"
-            );
-            Directory.CreateDirectory(dir);
-            return dir;
-        }
-    }
-
-    private static string Path => System.IO.Path.Combine(Folder, "preferences.json");
+    private static string Path => System.IO.Path.Combine(DataFolder.Path, "preferences.json");
 
     /// <summary>
     /// The id of this device for <paramref name="userId"/>, made the first time: the server takes each id from the one
@@ -45,10 +31,10 @@ public sealed class LocalPreferences
     /// </summary>
     public static string DeviceIdFor(string userId)
     {
-        var own = System.IO.Path.Combine(Folder, $"device_id-{userId}");
+        var own = System.IO.Path.Combine(DataFolder.Path, $"device_id-{userId}");
         if (ReadId(own) is { } known)
             return known;
-        var shared = System.IO.Path.Combine(Folder, "device_id");
+        var shared = System.IO.Path.Combine(DataFolder.Path, "device_id");
         var id = ReadId(shared) ?? Guid.NewGuid().ToString();
         AtomicFile.WriteText(own, id);
         File.Delete(shared);

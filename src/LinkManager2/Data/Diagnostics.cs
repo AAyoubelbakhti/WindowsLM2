@@ -15,10 +15,7 @@ internal static class Diagnostics
     {
         try
         {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LinkManager");
-            Directory.CreateDirectory(dir);
-            var path = Path.Combine(dir, "diag.log");
+            var path = Path.Combine(DataFolder.Path, "diag.log");
             var line = ex is null
                 ? $"{DateTime.Now:O}  {context}\n"
                 : $"{DateTime.Now:O}  {context}: {ex.GetType().Name}: {ex.Message}\n";

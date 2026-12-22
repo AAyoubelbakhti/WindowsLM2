@@ -303,7 +303,7 @@ public sealed class ItemStoreTests : IDisposable
         _server.Offline = true;
         await _store.ApplyAsync(new DeleteChange(item.Id));
         Assert.Empty(_store.Items);
-        await _store.ApplyAsync(new InsertChange(item, ["t"]));
+        await _store.ApplyAsync(new InsertChange(item, ["t"], Restores: true));
         Assert.Equal(item, ItemData.Of(Assert.Single(_store.Items)));
         _server.Offline = false;
         await _store.FlushAsync();
@@ -442,6 +442,64 @@ public sealed class ItemStoreTests : IDisposable
             await import;
             Assert.Equal(["b", "c", "d"], _store.Items.Select(i => i.Title).Order());
         });
+
+    [Fact]
+    public void WhatIsUndoneDoesNotWaitForTheWholeImportEither() =>
+        OneThread.Run(async () =>
+        {
+            var first = new TaskCompletionSource();
+            var second = new TaskCompletionSource();
+            _server.DuringWrite = async () =>
+            {
+                await first.Task;
+                _server.DuringWrite = async () => _server.DuringWrite = () => second.Task;
+            };
+            var import = _store.SettleAsync(
+                [.. new[] { "b", "c", "d" }.Select(title => new InsertChange(NewItem(title), []))]
+            );
+            var undone = _store.SettleAsync([new InsertChange(NewItem("back"), [], Restores: true)]);
+            first.SetResult();
+            await undone.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(import.IsCompleted);
+            Assert.Contains(_server.Rows.Values, i => i.Title == "back");
+            second.SetResult();
+            await import;
+        });
+
+    [Fact]
+    public async Task TheServerDatesANewItemAndOneThatComesBackKeepsItsDate()
+    {
+        var added = NewItem("a");
+        var deleted = NewItem("b") with { CreatedAt = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc) };
+        await _store.ApplyAsync(new InsertChange(added, []));
+        await _store.ApplyAsync(new InsertChange(deleted, [], Restores: true));
+        Assert.Null(_server.Rows[added.Id].CreatedAt);
+        Assert.Equal(deleted.CreatedAt, _server.Rows[deleted.Id].CreatedAt);
+    }
+
+    [Fact]
+    public async Task OneOfSeveralThatIsGoneDoesNotStopTheRest()
+    {
+        var items = new[] { await OnServerAsync("a"), await OnServerAsync("b"), await OnServerAsync("c") };
+        _server.Rows.Remove(items[1].Id);
+        Assert.Equal(WriteOutcome.SomeGone, await _store.ApplyAsync([.. items.Select(i => new ArchiveChange(i.Id, true))]));
+        Assert.Empty(_store.Items);
+        Assert.All(_server.Rows.Values, i => Assert.NotNull(i.ArchivedAt));
+        Assert.Empty(_reports);
+        await Assert.ThrowsAsync<ItemGoneException>(() => _store.ApplyAsync(new FavoriteChange(items[1].Id, true)));
+    }
+
+    [Fact]
+    public async Task ItTellsWhenChangesHaveToWait()
+    {
+        var delays = 0;
+        _store.Delayed += () => delays++;
+        await _store.ApplyAsync(new InsertChange(NewItem("a"), []));
+        Assert.Equal(0, delays);
+        _server.Offline = true;
+        await _store.ApplyAsync(new InsertChange(NewItem("b"), []));
+        Assert.Equal(1, delays);
+    }
 
     [Fact]
     public void AnOlderReadDoesNotReplaceALaterOne() =>

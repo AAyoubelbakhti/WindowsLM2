@@ -39,8 +39,8 @@ public abstract record ItemChange
     protected static string NumberedTitle(string title, int number) => $"{title} ({number})";
 }
 
-/// <summary>Adds an item with its tags: a new one, or one deleted that comes back.</summary>
-public sealed record InsertChange(ItemData Item, IReadOnlyList<string> TagIds) : ItemChange
+/// <summary>Adds an item with its tags: a new one, which the server dates, as the clock of this device may be wrong, or one deleted that it <paramref name="Restores"/> with the date it had.</summary>
+public sealed record InsertChange(ItemData Item, IReadOnlyList<string> TagIds, bool Restores = false) : ItemChange
 {
     public override string ItemId => Item.Id;
 
@@ -48,9 +48,12 @@ public sealed record InsertChange(ItemData Item, IReadOnlyList<string> TagIds) :
 
     public override async Task SendAsync(IItemServer server, string userId)
     {
-        await server.InsertAsync(Item.ToItem(userId));
+        var item = Item.ToItem(userId);
+        if (!Restores)
+            item.CreatedAt = null;
+        await server.InsertAsync(item);
         if (TagIds.Count > 0)
-            await server.SetItemTagsAsync(Item.Id, TagIds);
+            await server.AddItemTagsAsync(Item.Id, TagIds);
     }
 
     public override void ApplyTo(List<Item> items, string userId)

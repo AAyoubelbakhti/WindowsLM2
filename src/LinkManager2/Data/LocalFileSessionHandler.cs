@@ -8,21 +8,8 @@ namespace LinkManager2.Data;
 
 internal sealed class LocalFileSessionHandler : IGotrueSessionPersistence<Session>
 {
-    private static string Dir
-    {
-        get
-        {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "LinkManager"
-            );
-            Directory.CreateDirectory(dir);
-            return dir;
-        }
-    }
-
-    private static string EncryptedPath => Path.Combine(Dir, "session.dat");
-    private static string LegacyPlainPath => Path.Combine(Dir, "session.json");
+    private static string EncryptedPath => Path.Combine(DataFolder.Path, "session.dat");
+    private static string LegacyPlainPath => Path.Combine(DataFolder.Path, "session.json");
 
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("LinkManager2.session.v1");
 
