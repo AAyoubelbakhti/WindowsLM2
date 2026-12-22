@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LinkManager2.Dialogs;
 
+/// <summary>Chooses what the list shows and in which order.</summary>
 public sealed partial class FiltersDialog : ContentDialog
 {
     public FilterState Result { get; private set; }

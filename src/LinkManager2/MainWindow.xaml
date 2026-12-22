@@ -9,12 +9,23 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid x:Name="RootGrid">
+    <Grid x:Name="RootGrid"
+          Background="{ThemeResource AppBackgroundOverMicaBrush}"
+          KeyboardAcceleratorPlacementMode="Hidden">
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="L" Modifiers="Menu" Invoked="OnListShortcut" />
+            <KeyboardAccelerator Key="F1" Invoked="OnShortcutsShortcut" />
+            <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="OnBackShortcut" />
+        </Grid.KeyboardAccelerators>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+
+        <Border x:Name="PlainBackground"
+                Grid.RowSpan="3"
+                Background="{ThemeResource AppBackgroundBrush}" />
 
         <TitleBar x:Name="AppTitleBar"
                   local:Text.Uid="Window_AppTitleBar"
@@ -29,10 +40,8 @@
 
         <TextBlock x:Name="WindowStatusText"
                    Grid.Row="2"
-                   Margin="16,0,16,6"
-                   FontSize="12"
-                   Opacity="0.9"
-                   TextWrapping="Wrap"
+                   Margin="24,0,24,12"
+                   Style="{StaticResource CaptionStyle}"
                    Visibility="Collapsed"
                    AutomationProperties.LiveSetting="Polite" />
 

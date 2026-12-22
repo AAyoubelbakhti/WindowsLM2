@@ -9,8 +9,12 @@ using WinRT.Interop;
 
 namespace LinkManager2;
 
+/// <summary>What Windows does with a link: open it, copy it, share it.</summary>
 internal static class ItemActions
 {
+    /// <summary>Opens a page in the browser.</summary>
+    public static void OpenPage(string address) =>
+        Process.Start(new ProcessStartInfo { FileName = address, UseShellExecute = true });
 
     public static void Open(Item item)
     {
@@ -27,6 +31,9 @@ internal static class ItemActions
         Process.Start(new ProcessStartInfo { FileName = item.Value, UseShellExecute = true });
     }
 
+    private const int CopyAttempts = 5;
+    private static readonly TimeSpan ClipboardPause = TimeSpan.FromMilliseconds(30);
+
     /// <summary>
     /// Copies text to the clipboard, retrying on the transient COMException WinUI raises
     /// when the clipboard is briefly locked by another process; the content still lands.
@@ -35,7 +42,7 @@ internal static class ItemActions
     {
         var dp = new DataPackage();
         dp.SetText(text);
-        for (var attempt = 0; ; attempt++)
+        for (var attempt = 1; ; attempt++)
         {
             try
             {
@@ -43,9 +50,9 @@ internal static class ItemActions
                 Clipboard.Flush();
                 return;
             }
-            catch (Exception) when (attempt < 4)
+            catch (Exception) when (attempt < CopyAttempts)
             {
-                Thread.Sleep(30);
+                Thread.Sleep(ClipboardPause);
             }
         }
     }

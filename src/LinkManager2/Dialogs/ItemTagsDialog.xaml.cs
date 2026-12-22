@@ -2,62 +2,56 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading.Tasks;
 using LinkManager2.Data;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace LinkManager2.Dialogs;
 
+/// <summary>Chooses the tags of a link, or creates new ones.</summary>
 public sealed partial class ItemTagsDialog : ContentDialog
 {
-    private readonly ItemsRepository _repo;
     private readonly string _itemId;
-    private readonly ObservableCollection<TagEntry> _tags = new();
+    private readonly ObservableCollection<TagEntry> _tags = [];
+    private readonly Creations _creations;
+    private readonly HashSet<string> _before;
 
-    public ItemTagsDialog(
-        ItemsRepository repo,
-        string itemId,
-        string itemTitle,
-        IReadOnlyList<Tag> allTags,
-        IReadOnlyList<string> currentTagIds
-    )
+    public ItemTagsDialog(string itemId, string itemTitle)
     {
         InitializeComponent();
-        _repo = repo;
+        _creations = new Creations(StatusBar);
         _itemId = itemId;
         ItemLabel.Text = Strings.Format("ItemTags_ItemLabel", itemTitle);
-
         TagsList.ItemsSource = _tags;
-        var current = new HashSet<string>(currentTagIds);
-        foreach (var t in allTags)
-        {
-            var entry = new TagEntry(t.Id, t.Name);
-            _tags.Add(entry);
-        }
+        foreach (var tag in App.State.Tags)
+            _tags.Add(new TagEntry(tag.Id, tag.Name));
+        NewTagBox.OnEnter(async () => await _creations.Add(NewTagBox, CreateAsync));
+        _before = [.. App.State.TagsOf(itemId)];
         Loaded += (_, _) =>
         {
-            foreach (var t in _tags.Where(t => current.Contains(t.Id)))
-                TagsList.SelectedItems.Add(t);
+            foreach (var tag in _tags.Where(t => _before.Contains(t.Id)))
+                TagsList.SelectedItems.Add(tag);
         };
     }
 
-    private async void OnCreateClick(object sender, RoutedEventArgs e)
+    private async void OnCreateClick(object sender, RoutedEventArgs e) => await _creations.Add(NewTagBox, CreateAsync);
+
+    private async Task<bool> CreateAsync(string name)
     {
-        var name = NewTagBox.Text.Trim();
-        if (name.Length == 0)
-            return;
         try
         {
-            var created = await _repo.AddTagAsync(name);
+            var created = await App.State.AddTagAsync(name);
             var entry = new TagEntry(created.Id, created.Name);
             _tags.Add(entry);
             TagsList.SelectedItems.Add(entry);
-            NewTagBox.Text = string.Empty;
-            ErrorBar.IsOpen = false;
+            StatusBar.Tell(InfoBarSeverity.Success, Strings.Format("AddEdit_TagCreated", name));
+            return true;
         }
         catch (Exception ex)
         {
-            ShowError(Strings.Format("ItemTags_CreateError", ex.Message));
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex, "Error_TagTaken"));
+            return false;
         }
     }
 
@@ -67,13 +61,16 @@ public sealed partial class ItemTagsDialog : ContentDialog
         var def = args.GetDeferral();
         try
         {
-            var ids = TagsList.SelectedItems.OfType<TagEntry>().Select(t => t.Id).ToList();
-            await _repo.SetItemTagsAsync(_itemId, ids);
+            _creations.AddWritten(NewTagBox, CreateAsync);
+            if (!await _creations.SettleAsync())
+                return;
+            StatusBar.Tell(InfoBarSeverity.Informational, Strings.Get("AddEdit_Saving"));
+            await App.State.AskAsync(SaveAsync);
             args.Cancel = false;
         }
         catch (Exception ex)
         {
-            ShowError(Strings.Format("ItemTags_SaveError", ex.Message));
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex));
         }
         finally
         {
@@ -81,11 +78,14 @@ public sealed partial class ItemTagsDialog : ContentDialog
         }
     }
 
-    private void ShowError(string msg)
+    /// <summary>Makes on the link the changes the user made to its tags, leaving those another device may have made since.</summary>
+    private async Task SaveAsync(ItemsRepository repository)
     {
-        ErrorBar.Title = msg;
-        ErrorBar.IsOpen = true;
+        var chosen = TagsList.SelectedItems.OfType<TagEntry>().Select(t => t.Id).ToList();
+        var current = await repository.GetItemTagIdsAsync(_itemId);
+        await repository.SetItemTagsAsync(
+            _itemId,
+            [.. current.Except(_before.Except(chosen)).Union(chosen.Except(_before))]
+        );
     }
-
-    public sealed record TagEntry(string Id, string Name);
 }

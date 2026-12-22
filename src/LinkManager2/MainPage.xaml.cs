@@ -4,213 +4,220 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using LinkManager2.Data;
+using LinkManager2.Dialogs;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Navigation;
 
 namespace LinkManager2;
 
 /// <summary>
-/// Thin orchestrator for the main list page. Shared state, the visible collection and the
-/// core refresh/filter/status plumbing live here; area-specific handlers are split across
-/// the MainPage.Startup/Search/Selection/ItemActions/Undo partials.
+/// The list of links. The page stays alive while the settings are open, with its search, filters and selection, and
+/// starts afresh with each account. Its handlers are split by area in the MainPage.Startup, Search, Selection,
+/// ItemActions, Library and Undo partials.
 /// </summary>
 public sealed partial class MainPage : Page
 {
-    public ObservableCollection<ItemViewModel> Visible { get; } = new();
+    private static readonly TimeSpan SearchPause = TimeSpan.FromMilliseconds(160);
 
-    private readonly TypeAheadNavigation TypeAhead;
+    public ObservableCollection<ItemViewModel> Visible { get; } = [];
 
-    private FilterState _filters = new();
+    private readonly TypeAheadNavigation _typeAhead;
     private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _searchDebounce;
-    private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _realtimeDebounce;
+    private FilterState _filters = new();
     private bool _loading;
+    private bool _started;
+    private bool _refreshing;
+    private Action? _whenLoaded;
     private int _lastSelectionCount;
     private UndoAction? _lastUndo;
 
     public MainPage()
     {
         InitializeComponent();
-        TypeAhead = new TypeAheadNavigation(ItemsList, o => (o as ItemViewModel)?.Title ?? "");
+        _typeAhead = new TypeAheadNavigation(ItemsList, row => ((ItemViewModel)row).Title);
         _searchDebounce = DispatcherQueue.CreateTimer();
-        _searchDebounce.Interval = TimeSpan.FromMilliseconds(160);
-        _searchDebounce.Tick += (_, _) =>
-        {
-            _searchDebounce.Stop();
-            _filters.Search = SearchBox.Text;
-            RefreshVisible();
-            AnnounceResultCount();
-        };
-        _realtimeDebounce = DispatcherQueue.CreateTimer();
-        _realtimeDebounce.Interval = TimeSpan.FromMilliseconds(1200);
-        _realtimeDebounce.Tick += async (_, _) =>
-        {
-            _realtimeDebounce.Stop();
-            try
-            {
-                await App.State.FlushPendingAsync();
-                await App.State.ReloadAllAsync();
-                RefreshVisible();
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log("realtime-reconcile", ex);
-            }
-        };
+        _searchDebounce.Interval = SearchPause;
+        _searchDebounce.IsRepeating = false;
+        _searchDebounce.Tick += (_, _) => ApplySearch();
         Loaded += OnLoaded;
+        WatchNetwork();
     }
 
+    /// <summary>Comes back from the settings as it was, or starts afresh for the account that has just come in.</summary>
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        if (e.NavigationMode == NavigationMode.Back)
+        {
+            _whenLoaded ??= () => SettingsButton.Focus(FocusState.Programmatic);
+            return;
+        }
+        _started = false;
+        _lastUndo = null;
+        _filters = new FilterState();
+        SearchBox.Text = string.Empty;
+        Visible.Clear();
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        var asked = _whenLoaded;
+        _whenLoaded = null;
+        _loading |= !_started;
+        RefreshVisible();
+        if (_started)
+        {
+            asked?.Invoke();
+            return;
+        }
+        _started = true;
+        await StartAsync(asked);
+    }
+
+    /// <summary>Runs <paramref name="action"/> now, or as soon as the page is on screen, in place of what it would do then.</summary>
+    private void OnceLoaded(Action action)
+    {
+        if (IsLoaded)
+            action();
+        else
+            _whenLoaded = action;
+    }
+
+    /// <summary>Puts the focus on the selected link, or on the first one, and says why when there is none.</summary>
+    public void FocusList() =>
+        OnceLoaded(() =>
+        {
+            if ((ItemsList.SelectedItem ?? Visible.FirstOrDefault()) is { } row)
+                ItemsList.FocusRow(row);
+            else if (_loading)
+                SetStatus(Strings.Get("Startup_Loading"));
+            else
+            {
+                RecoverFocus();
+                SetStatus(EmptyText());
+            }
+        });
+
+    public void FocusSearch() => OnceLoaded(() => SearchBox.Focus(FocusState.Programmatic));
+
     /// <summary>
-    /// Brings the list to the current filters reusing the row of every item still shown. It is
-    /// never cleared: refilling it (a Reset) while rows are selected or a screen reader is reading
-    /// them can leave WinUI asking for rows that no longer exist, which closes the app; reused rows
-    /// also keep the keyboard focus where it was.
+    /// Brings the list to the current filters reusing the row of every item still shown. The rows selected and the one
+    /// with the focus stay so wherever they go. When the one with the focus leaves the list the next gets it, also when
+    /// it was in the actions on several, which go away with them; when none is left selected, the one after the first
+    /// that was is. The selection is told once it is settled, as a row that moves leaves it for a moment.
     /// </summary>
     private void RefreshVisible()
     {
-        var selectedId = (ItemsList.SelectedItem as ItemViewModel)?.Id;
-        var names = App.State.Categories.ToDictionary(c => c.Id, c => c.Name);
-        var rows = new Dictionary<string, ItemViewModel>();
-        foreach (var vm in Visible)
-            rows.TryAdd(vm.Id, vm);
-        var next = new List<ItemViewModel>();
-        foreach (var item in ApplyFilters(App.State.Items, names))
-        {
-            var catName =
-                item.CategoryId is not null && names.TryGetValue(item.CategoryId, out var n)
-                    ? n
-                    : null;
-            if (rows.Remove(item.Id, out var row))
-                row.UpdateSource(item, catName);
-            else
-                row = new ItemViewModel(item, catName);
-            next.Add(row);
-        }
-        SyncVisible(next);
+        DropMissingFilters();
+        var before = Visible.Select(row => row.Id).ToList();
+        var chosen = SelectedItems.ConvertAll(row => row.Id);
+        var selected = chosen.FirstOrDefault();
+        var inActions = BulkBar.HasFocus();
+        var focused = inActions ? selected : (ItemsList.FocusedRow() as ItemViewModel)?.Id;
+        _refreshing = true;
+        Visible.Become(RowsToShow());
+        foreach (var row in chosen.Select(RowOf).OfType<ItemViewModel>().Except(SelectedItems))
+            ItemsList.SelectedItems.Add(row);
 
-        if (
-            selectedId is not null
-            && ItemsList.SelectedItem is null
-            && Visible.FirstOrDefault(v => v.Id == selectedId) is { } match
-        )
-            ItemsList.SelectedItem = match;
-        UpdateSelectionDetails();
+        var noneSelected = ItemsList.SelectedItems.Count == 0;
+        var focusLeft = inActions
+            ? ItemsList.SelectedItems.Count < 2
+            : (ItemsList.FocusedRow() as ItemViewModel)?.Id != focused;
+        if (focused is not null && focusLeft)
+        {
+            if ((RowOf(focused) ?? RowAfter(focused, before)) is { } row)
+                ItemsList.FocusRow(row, select: noneSelected);
+            else
+                SearchBox.Focus(FocusState.Programmatic);
+        }
+        else if (selected is not null && noneSelected)
+        {
+            ItemsList.SelectedItem = RowAfter(selected, before);
+        }
+        _refreshing = false;
+        ShowSelection();
         UpdateFiltersStatus();
         UpdateEmptyState();
     }
 
-    /// <summary>Turns <see cref="Visible"/> into <paramref name="next"/> with single removes, moves and inserts.</summary>
-    private void SyncVisible(IReadOnlyList<ItemViewModel> next)
+    private ItemViewModel? RowOf(string id) => Visible.FirstOrDefault(row => row.Id == id);
+
+    /// <summary>The row that takes the place of the one <paramref name="lost"/>, which left the list, in the order they had <paramref name="before"/>.</summary>
+    private ItemViewModel? RowAfter(string lost, IReadOnlyList<string> before) =>
+        RowSuccession.Of(before, lost, Visible.Select(row => row.Id).ToHashSet()) is { } next ? RowOf(next) : null;
+
+    /// <summary>Stops filtering by a category or a tag that no longer exists, which would leave the list empty for no reason in sight.</summary>
+    private void DropMissingFilters()
     {
-        var keep = new HashSet<ItemViewModel>(next);
-        for (var i = Visible.Count - 1; i >= 0; i--)
-            if (!keep.Contains(Visible[i]))
-                Visible.RemoveAt(i);
-        for (var i = 0; i < next.Count; i++)
+        if (App.State.Categories.All(c => c.Id != _filters.CategoryId))
+            _filters.CategoryId = null;
+        if (App.State.Tags.All(t => t.Id != _filters.TagId))
+            _filters.TagId = null;
+    }
+
+    private List<ItemViewModel> RowsToShow()
+    {
+        var names = App.State.Categories.ToDictionary(c => c.Id, c => c.Name);
+        var rows = Visible.ToDictionary(row => row.Id);
+        var waiting = App.State.WaitingItems();
+        var next = new List<ItemViewModel>();
+        foreach (var item in _filters.Apply(App.State.Items, names, App.State.ItemHasTag))
         {
-            if (i < Visible.Count && ReferenceEquals(Visible[i], next[i]))
-                continue;
-            var at = Visible.IndexOf(next[i]);
-            if (at > i)
-                Visible.Move(at, i);
+            var category = item.CategoryId is null ? null : names.GetValueOrDefault(item.CategoryId);
+            if (rows.TryGetValue(item.Id, out var row))
+                row.UpdateSource(item, category, waiting.Contains(item.Id));
             else
-                Visible.Insert(i, next[i]);
+                row = new ItemViewModel(item, category, waiting.Contains(item.Id));
+            next.Add(row);
         }
+        return next;
     }
 
     private void UpdateEmptyState()
     {
         var empty = Visible.Count == 0 && !_loading;
         EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        if (!empty)
+        if (empty)
+            EmptyStateText.Text = EmptyText();
+    }
+
+    private string EmptyText() =>
+        Strings.Get(
+            _filters.ActiveCount > 0 || !string.IsNullOrWhiteSpace(_filters.Search)
+                ? "Main_EmptyFiltered"
+                : "Main_EmptyNone"
+        );
+
+    /// <summary>Gives the row what the screen reader says of it, which has to be on the row itself: it does not look inside.</summary>
+    private void OnRowShown(ListViewBase sender, ContainerContentChangingEventArgs args)
+    {
+        if (args.InRecycleQueue)
             return;
-        var filtering = _filters.ActiveCount > 0 || !string.IsNullOrWhiteSpace(_filters.Search);
-        EmptyStateText.Text = filtering
-            ? Strings.Get("Main_EmptyFiltered")
-            : Strings.Get("Main_EmptyNone");
+        BindToRow(args, AutomationProperties.NameProperty, nameof(ItemViewModel.AccessibleName));
+        BindToRow(args, AutomationProperties.HelpTextProperty, nameof(ItemViewModel.Details));
     }
 
-    public async Task RefreshAfterExternalChangeAsync()
+    private static void BindToRow(ContainerContentChangingEventArgs args, DependencyProperty property, string path) =>
+        BindingOperations.SetBinding(
+            args.ItemContainer,
+            property,
+            new Binding { Source = args.Item, Path = new PropertyPath(path) }
+        );
+
+    /// <summary>Shows what changed from outside the page, as a link saved from the tray.</summary>
+    public void ShowChanges() => RefreshVisible();
+
+    /// <summary>Tells something in the page's line of status or, if the user has gone to another page meanwhile, where they are.</summary>
+    public void SetStatus(string text)
     {
-        try
-        {
-            await App.State.ReloadItemsAsync();
-            RefreshVisible();
-        }
-        catch (Exception ex)
-        {
-            SetStatus(Strings.Format("Main_ReloadError", ex.Message));
-        }
+        if (IsLoaded)
+            StatusText.Tell(text);
+        else
+            App.MainWindow.SetStatus(text);
     }
 
-    public void SetExternalStatus(string text) => SetStatus(text);
-
-    public void FocusSearch() => SearchBox.Focus(FocusState.Programmatic);
-
-    private IEnumerable<Item> ApplyFilters(
-        IEnumerable<Item> items,
-        IReadOnlyDictionary<string, string> categoryNames
-    )
-    {
-        var q = items;
-        if (!string.IsNullOrWhiteSpace(_filters.Search))
-        {
-            var s = _filters.Search.Trim();
-            q = q.Where(i =>
-                i.Title.Contains(s, StringComparison.OrdinalIgnoreCase)
-                || i.Value.Contains(s, StringComparison.OrdinalIgnoreCase)
-                || (
-                    i.Description is not null
-                    && i.Description.Contains(s, StringComparison.OrdinalIgnoreCase)
-                )
-            );
-        }
-        if (_filters.Type != FilterType.All)
-        {
-            var t = _filters.Type == FilterType.Url ? ItemTypes.Url : ItemTypes.Path;
-            q = q.Where(i => i.Type == t);
-        }
-        if (_filters.CategoryId is not null)
-            q = q.Where(i => i.CategoryId == _filters.CategoryId);
-        if (_filters.TagId is not null)
-            q = q.Where(i => App.State.ItemHasTag(i.Id, _filters.TagId));
-        if (_filters.FavoritesOnly)
-            q = q.Where(i => i.IsFavorite);
-        if (_filters.BrokenOnly)
-            q = q.Where(i => i.LinkStatus == "broken");
-
-        return _filters.Sort switch
-        {
-            SortKey.AlphaAsc => q.OrderBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
-            SortKey.AlphaDesc => q.OrderByDescending(
-                i => i.Title,
-                StringComparer.OrdinalIgnoreCase
-            ),
-            SortKey.DateDesc => q.OrderByDescending(i => i.CreatedAt),
-            SortKey.DateAsc => q.OrderBy(i => i.CreatedAt),
-            SortKey.UsageDesc => q.OrderByDescending(i => i.UsageCount),
-            SortKey.CategoryAsc => q.OrderBy(
-                    i =>
-                        i.CategoryId is not null
-                        && categoryNames.TryGetValue(i.CategoryId, out var n)
-                            ? n
-                            : string.Empty,
-                    StringComparer.OrdinalIgnoreCase
-                )
-                .ThenBy(i => i.Title, StringComparer.OrdinalIgnoreCase),
-            _ => q,
-        };
-    }
-
-    private void SetStatus(string text)
-    {
-        StatusText.Text = text;
-
-        Microsoft
-            .UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(
-                StatusText
-            )
-            ?.RaiseAutomationEvent(
-                Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged
-            );
-    }
+    /// <summary>Whether the page's shortcuts apply: not behind an open dialog.</summary>
+    private static bool TakesShortcuts => !DialogHelper.IsOpen;
 }

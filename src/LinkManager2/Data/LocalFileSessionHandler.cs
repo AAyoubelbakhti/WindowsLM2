@@ -36,7 +36,7 @@ internal sealed class LocalFileSessionHandler : IGotrueSessionPersistence<Sessio
                 Entropy,
                 DataProtectionScope.CurrentUser
             );
-            File.WriteAllBytes(EncryptedPath, cipher);
+            AtomicFile.WriteBytes(EncryptedPath, cipher);
             DeleteLegacyPlain();
         }
         catch (Exception ex)

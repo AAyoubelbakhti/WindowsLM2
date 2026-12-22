@@ -8,7 +8,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
     local:Text.Uid="Shared_Dialog">
-    <Grid Width="480" Height="520" RowSpacing="10">
+    <Grid Width="460" MaxHeight="520" RowSpacing="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -22,9 +22,9 @@
                   SelectionChanged="OnSelectionChanged">
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <StackPanel AutomationProperties.Name="{Binding AccessibleName}">
+                    <StackPanel>
                         <TextBlock Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Subtitle}" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" />
                     </StackPanel>
                 </DataTemplate>
             </ListView.ItemTemplate>
@@ -50,6 +50,7 @@
                         <StackPanel Spacing="8" MaxWidth="260">
                             <TextBlock x:Name="RevokeConfirmText" TextWrapping="Wrap" />
                             <Button local:Text.Uid="Shared_ConfirmRevokeButton"
+                                    AutomationProperties.HelpText="{x:Bind RevokeConfirmText.Text, Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     Click="OnRevokeConfirmClick"
                                     HorizontalAlignment="Stretch" />
@@ -62,7 +63,6 @@
         <InfoBar Grid.Row="2"
                  x:Name="StatusBar"
                  IsOpen="False"
-                 IsClosable="False"
-                 AutomationProperties.LiveSetting="Polite" />
+                 IsClosable="False" />
     </Grid>
 </ContentDialog>

@@ -8,12 +8,29 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\..\src\LinkManager2\FilterState.cs" Link="FilterState.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\AtomicFile.cs" Link="AtomicFile.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\IItemServer.cs" Link="IItemServer.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\ImportReader.cs" Link="ImportReader.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\ItemChange.cs" Link="ItemChange.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\ItemData.cs" Link="ItemData.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\ItemStore.cs" Link="ItemStore.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\ItemTypes.cs" Link="ItemTypes.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\LanguageNames.cs" Link="LanguageNames.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\LeakedPasswords.cs" Link="LeakedPasswords.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\LoadedTranslation.cs" Link="LoadedTranslation.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\LocalCache.cs" Link="LocalCache.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\LocalPreferences.cs" Link="LocalPreferences.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\Models.cs" Link="Models.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\ObservableRows.cs" Link="ObservableRows.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\RowSuccession.cs" Link="RowSuccession.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\SessionRetry.cs" Link="SessionRetry.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\SyncErrors.cs" Link="SyncErrors.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\TranslationFile.cs" Link="TranslationFile.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\TypeAhead.cs" Link="TypeAhead.cs" />
     <Compile Include="..\..\src\LinkManager2\Data\UidKeys.cs" Link="UidKeys.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\UserMessageException.cs" Link="UserMessageException.cs" />
+    <Compile Include="..\..\src\LinkManager2\Data\Validation.cs" Link="Validation.cs" />
     <Compile Include="..\..\src\LinkManager2\Strings.cs" Link="Strings.cs" />
   </ItemGroup>
 
@@ -24,8 +41,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Reflection.MetadataLoadContext" Version="11.0.0" />
-    <PackageReference Include="xunit.v3" Version="4.0.3" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+    <PackageReference Include="Supabase" />
+    <PackageReference Include="System.Reflection.MetadataLoadContext" />
+    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
   <!-- The WinUI types, read only as metadata, so a test can check that each text of the XAML has a property to go to. -->

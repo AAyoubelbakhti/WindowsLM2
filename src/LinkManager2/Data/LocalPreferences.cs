@@ -14,8 +14,10 @@ public sealed class LocalPreferences
 
     /// <summary>Preferred UI language: "" (follow Windows), "es-ES" or "en-US". It applies from the next start.</summary>
     public string Language { get; set; } = "";
+
+    /// <summary>The global shortcut, as Windows numbers it: Ctrl and Shift with L until the user chooses another.</summary>
     public uint HotkeyModifiers { get; set; } = 0x0002 | 0x0004;
-    public uint HotkeyVirtualKey { get; set; } = 0x4C;
+    public uint HotkeyVirtualKey { get; set; } = 'L';
     public int? WindowX { get; set; }
     public int? WindowY { get; set; }
     public int? WindowWidth { get; set; }
@@ -37,30 +39,25 @@ public sealed class LocalPreferences
 
     private static string Path => System.IO.Path.Combine(Folder, "preferences.json");
 
-    /// <summary>Returns a stable per-device id, creating and persisting one on first use. Read/write
-    /// failures are swallowed and fall back to an in-memory id so device registration never crashes.</summary>
-    public static string GetOrCreateDeviceId()
+    /// <summary>
+    /// The id of this device for <paramref name="userId"/>, made the first time: the server takes each id from the one
+    /// account that registered it. The first account to ask keeps the id earlier versions shared among all.
+    /// </summary>
+    public static string DeviceIdFor(string userId)
     {
-        var file = System.IO.Path.Combine(Folder, "device_id");
-        try
-        {
-            if (File.Exists(file))
-            {
-                var existing = File.ReadAllText(file).Trim();
-                if (!string.IsNullOrWhiteSpace(existing))
-                    return existing;
-            }
-        }
-        catch { }
-
-        var id = Guid.NewGuid().ToString();
-        try
-        {
-            File.WriteAllText(file, id);
-        }
-        catch { }
+        var own = System.IO.Path.Combine(Folder, $"device_id-{userId}");
+        if (ReadId(own) is { } known)
+            return known;
+        var shared = System.IO.Path.Combine(Folder, "device_id");
+        var id = ReadId(shared) ?? Guid.NewGuid().ToString();
+        AtomicFile.WriteText(own, id);
+        File.Delete(shared);
         return id;
     }
+
+    /// <summary>The id a file has, or null when there is none in it.</summary>
+    private static string? ReadId(string file) =>
+        File.Exists(file) && Guid.TryParse(File.ReadAllText(file), out var id) ? id.ToString() : null;
 
     public static LocalPreferences Load()
     {
@@ -77,19 +74,8 @@ public sealed class LocalPreferences
         }
     }
 
-    public void Save()
-    {
-        try
-        {
-            var text = JsonSerializer.Serialize(
-                this,
-                new JsonSerializerOptions { WriteIndented = true }
-            );
-            File.WriteAllText(Path, text);
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.Log("preferences save", ex);
-        }
-    }
+    /// <summary>Keeps the preferences on this device; a failure is the caller's to tell.</summary>
+    public void Save() => AtomicFile.WriteText(Path, JsonSerializer.Serialize(this, Indented));
+
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
 }

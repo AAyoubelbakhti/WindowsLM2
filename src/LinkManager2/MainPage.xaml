@@ -6,225 +6,295 @@
     xmlns:local="using:LinkManager2"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    mc:Ignorable="d">
+    mc:Ignorable="d"
+    NavigationCacheMode="Required"
+    KeyboardAcceleratorPlacementMode="Hidden">
+    <Page.KeyboardAccelerators>
+        <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="OnAddShortcut" />
+        <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnSearchShortcut" />
+        <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnFiltersShortcut" />
+        <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="OnUndoShortcut" />
+        <KeyboardAccelerator Key="F5" Invoked="OnReloadShortcut" />
+    </Page.KeyboardAccelerators>
 
-    <Grid Padding="16,12,16,8" RowSpacing="10">
-        <Grid.KeyboardAccelerators>
-            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnFocusSearch" />
-            <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="OnUndoInvoked" />
-        </Grid.KeyboardAccelerators>
+    <Grid Padding="24,8,24,12" RowSpacing="12">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <CommandBar Grid.Row="0"
-                    DefaultLabelPosition="Right"
-                    Background="Transparent"
-                    HorizontalAlignment="Stretch"
-                    IsOpen="False"
-                    OverflowButtonVisibility="Visible">
-            <AppBarButton x:Name="AddButton" local:Text.Uid="Main_AddButton" Icon="Add"
-                          Click="OnAddClick">
-                <AppBarButton.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="N" Modifiers="Control" />
-                </AppBarButton.KeyboardAccelerators>
-            </AppBarButton>
-            <AppBarButton x:Name="SettingsButton" local:Text.Uid="Main_SettingsButton" Icon="Setting"
-                          Click="OnSettingsClick" />
-
-            <CommandBar.SecondaryCommands>
-                <AppBarButton local:Text.Uid="Main_ManageCategories" Click="OnManageCategoriesClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE8FD;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_ManageTags" Click="OnManageTagsClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE8EC;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarSeparator />
-                <AppBarButton local:Text.Uid="Main_Import" Click="OnImportClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE8B5;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_Export" Click="OnExportClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE74E;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_ShareCollection" Click="OnShareCollectionClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE71D;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_ManageShared" Click="OnManageSharedClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE72D;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_Archived" Click="OnArchivedClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE7B8;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_CheckLinks" Click="OnCheckLinksClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE945;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_Reload" Click="OnReloadClick">
-                    <AppBarButton.Icon><SymbolIcon Symbol="Refresh" /></AppBarButton.Icon>
-                    <AppBarButton.KeyboardAccelerators>
-                        <KeyboardAccelerator Key="F5" />
-                    </AppBarButton.KeyboardAccelerators>
-                </AppBarButton>
-                <AppBarSeparator />
-                <AppBarButton local:Text.Uid="Main_OpenWeb" Click="OnOpenWebClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE774;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarButton local:Text.Uid="Main_Shortcuts" Click="OnHelpClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xE897;" /></AppBarButton.Icon>
-                </AppBarButton>
-                <AppBarSeparator />
-                <AppBarButton local:Text.Uid="Main_SignOut" Click="OnSignOutClick">
-                    <AppBarButton.Icon><FontIcon Glyph="&#xF3B1;" /></AppBarButton.Icon>
-                </AppBarButton>
-            </CommandBar.SecondaryCommands>
-        </CommandBar>
-
-        <Grid Grid.Row="1" ColumnSpacing="8">
+        <Grid Grid.Row="0" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <AutoSuggestBox x:Name="SearchBox"
-                            local:Text.Uid="Main_SearchBox"
-                            Grid.Column="0"
-                            QueryIcon="Find"
-                            TextChanged="OnSearchChanged"
-                            SuggestionChosen="OnSuggestionChosen" />
-            <Button x:Name="FiltersButton"
-                    local:Text.Uid="Main_FiltersButton"
+            <TextBlock local:Text.Uid="Main_Heading"
+                       Style="{StaticResource PageTitleStyle}"
+                       IsTabStop="False" />
+            <Button x:Name="AddButton"
                     Grid.Column="1"
-                    Click="OnFiltersClick">
-                <Button.KeyboardAccelerators>
-                    <KeyboardAccelerator Key="L" Modifiers="Control" />
-                </Button.KeyboardAccelerators>
+                    local:Text.Uid="Main_AddButton"
+                    Style="{StaticResource AccentButtonStyle}"
+                    AutomationProperties.AcceleratorKey="Ctrl+N"
+                    Click="OnAddClick">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE710;" FontSize="16" />
+                    <TextBlock local:Text.Uid="Main_AddLabel" />
+                </StackPanel>
             </Button>
-        </Grid>
-
-        <TextBlock Grid.Row="2"
-                   x:Name="FiltersStatus"
-                   Opacity="0.85"
-                   FontSize="12"
-                   TextWrapping="Wrap"
-                   AutomationProperties.LiveSetting="Polite" />
-
-        <Border Grid.Row="3"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1"
-                CornerRadius="8">
-            <Grid>
-            <ListView x:Name="ItemsList"
-                      local:Text.Uid="Main_ItemsList"
-                      SelectionMode="Extended"
-                      ItemsSource="{x:Bind Visible}"
-                      DoubleTapped="OnItemDoubleTapped"
-                      KeyDown="OnListKeyDown"
-                      RightTapped="OnListRightTapped"
-                      SelectionChanged="OnSelectionChanged">
-                <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
-                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                        <Setter Property="Padding" Value="12,10" />
-                    </Style>
-                </ListView.ItemContainerStyle>
-                <ListView.ItemTemplate>
-                    <DataTemplate x:DataType="local:ItemViewModel">
-
-                        <Grid AutomationProperties.Name="{x:Bind AccessibleName, Mode=OneWay}"
-                              AutomationProperties.HelpText="{x:Bind Details, Mode=OneWay}"
-                              ToolTipService.ToolTip="{x:Bind Details, Mode=OneWay}">
-                            <TextBlock Text="{x:Bind DisplayTitle, Mode=OneWay}"
-                                       TextWrapping="Wrap"
-                                       MaxLines="2"
-                                       TextTrimming="CharacterEllipsis" />
-                        </Grid>
-                    </DataTemplate>
-                </ListView.ItemTemplate>
-                <ListView.ContextFlyout>
-                    <MenuFlyout x:Name="ItemContextMenu" Opening="OnContextMenuOpening">
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuOpen" Click="OnOpenClick">
-                            <MenuFlyoutItem.Icon><SymbolIcon Symbol="OpenFile" /></MenuFlyoutItem.Icon>
-                            <MenuFlyoutItem.KeyboardAccelerators>
-                                <KeyboardAccelerator Key="Enter" />
-                            </MenuFlyoutItem.KeyboardAccelerators>
+            <Button x:Name="SettingsButton"
+                    Grid.Column="2"
+                    local:Text.Uid="Main_SettingsButton"
+                    Click="OnSettingsClick">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE713;" FontSize="16" />
+                    <TextBlock local:Text.Uid="Main_SettingsLabel" />
+                </StackPanel>
+            </Button>
+            <DropDownButton x:Name="MoreButton"
+                            Grid.Column="3"
+                            local:Text.Uid="Main_MoreButton">
+                <DropDownButton.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <MenuFlyoutItem local:Text.Uid="Main_ManageCategories" Click="OnManageCategoriesClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8FD;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuCopy" Tag="copy" Click="OnCopyClick">
-                            <MenuFlyoutItem.Icon><SymbolIcon Symbol="Copy" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem local:Text.Uid="Main_ManageTags" Click="OnManageTagsClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8EC;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuShare" Tag="share" Click="OnShareClick" />
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuEmail" Tag="email" Click="OnEmailClick" />
+                        <MenuFlyoutItem local:Text.Uid="Main_Archived" Click="OnArchivedClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7B8;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
                         <MenuFlyoutSeparator />
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuEdit" Tag="edit" Click="OnEditClick">
-                            <MenuFlyoutItem.KeyboardAccelerators>
-                                <KeyboardAccelerator Key="E" Modifiers="Control" />
-                            </MenuFlyoutItem.KeyboardAccelerators>
+                        <MenuFlyoutItem local:Text.Uid="Main_ShareCollection" Click="OnShareCollectionClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE71D;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuTags" Tag="tags" Click="OnEditTagsClick" />
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuHistory" Tag="history" Click="OnHistoryClick" />
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuPublicLink" Tag="publink" Click="OnShareLinkClick" />
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuCheck" Tag="check" Click="OnCheckLinkClick" />
-                        <MenuFlyoutSeparator />
-                        <MenuFlyoutItem x:Name="FavoriteMenuItem" local:Text.Uid="Main_FavoriteMenuItem" Click="OnFavoriteClick" />
-                        <MenuFlyoutSeparator />
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuArchive" Tag="archive" Click="OnArchiveClick">
-                            <MenuFlyoutItem.Icon><SymbolIcon Symbol="MoveToFolder" /></MenuFlyoutItem.Icon>
+                        <MenuFlyoutItem local:Text.Uid="Main_ManageShared" Click="OnManageSharedClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72D;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
-                        <MenuFlyoutItem local:Text.Uid="Main_MenuDelete" Click="OnDeleteClick">
-                            <MenuFlyoutItem.KeyboardAccelerators>
-                                <KeyboardAccelerator Key="Delete" />
-                            </MenuFlyoutItem.KeyboardAccelerators>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem local:Text.Uid="Main_Import" Click="OnImportClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8B5;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem local:Text.Uid="Main_Export" Click="OnExportClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74E;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem local:Text.Uid="Main_CheckLinks" Click="OnCheckLinksClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE945;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem local:Text.Uid="Main_Reload" KeyboardAcceleratorTextOverride="F5" Click="OnReloadClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72C;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem local:Text.Uid="Main_OpenWeb" Click="OnOpenWebClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem local:Text.Uid="Main_Shortcuts" KeyboardAcceleratorTextOverride="F1" Click="OnHelpClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE765;" /></MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem local:Text.Uid="Main_SignOut" Click="OnSignOutClick">
+                            <MenuFlyoutItem.Icon><FontIcon Glyph="&#xF3B1;" /></MenuFlyoutItem.Icon>
                         </MenuFlyoutItem>
                     </MenuFlyout>
-                </ListView.ContextFlyout>
-            </ListView>
+                </DropDownButton.Flyout>
+            </DropDownButton>
+        </Grid>
 
-            <StackPanel x:Name="EmptyState"
-                        Visibility="Collapsed"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Spacing="6"
-                        MaxWidth="320"
-                        AutomationProperties.LiveSetting="Polite">
-                <FontIcon Glyph="&#xE71B;" FontSize="32" Opacity="0.5" HorizontalAlignment="Center" />
-                <TextBlock x:Name="EmptyStateText"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           Opacity="0.85" />
-            </StackPanel>
+        <StackPanel Grid.Row="1" Spacing="8">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <AutoSuggestBox x:Name="SearchBox"
+                                local:Text.Uid="Main_SearchBox"
+                                QueryIcon="Find"
+                                AutomationProperties.AcceleratorKey="Ctrl+F"
+                                TextChanged="OnSearchChanged"
+                                SuggestionChosen="OnSuggestionChosen"
+                                QuerySubmitted="OnSearchSubmitted" />
+                <Button x:Name="FiltersButton"
+                        Grid.Column="1"
+                        AutomationProperties.AcceleratorKey="Ctrl+L"
+                        Click="OnFiltersClick" />
+            </Grid>
+            <TextBlock x:Name="FiltersStatus"
+                       Style="{StaticResource CaptionStyle}"
+                       Visibility="Collapsed"
+                       AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+
+        <Border Grid.Row="2" Style="{StaticResource ListCardStyle}">
+            <Grid>
+                <ListView x:Name="ItemsList"
+                          local:Text.Uid="Main_ItemsList"
+                          AutomationProperties.AcceleratorKey="Alt+L"
+                          SelectionMode="Extended"
+                          ItemsSource="{x:Bind Visible}"
+                          ItemContainerStyle="{StaticResource RowStyle}"
+                          ContainerContentChanging="OnRowShown"
+                          DoubleTapped="OnItemDoubleTapped"
+                          PreviewKeyDown="OnListKeyDown"
+                          ContextRequested="OnContextRequested"
+                          SelectionChanged="OnSelectionChanged">
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:ItemViewModel">
+                            <Grid ColumnSpacing="12"
+                                  AutomationProperties.AccessibilityView="Raw"
+                                  ToolTipService.ToolTip="{x:Bind Value, Mode=OneWay}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource IconTileStyle}">
+                                    <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}"
+                                              FontSize="16"
+                                              Foreground="{ThemeResource AppIconTileGlyphBrush}"
+                                              AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock Text="{x:Bind Title, Mode=OneWay}"
+                                               Style="{StaticResource BodyTextBlockStyle}"
+                                               MaxLines="2"
+                                               TextTrimming="CharacterEllipsis"
+                                               AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="{x:Bind Value, Mode=OneWay}"
+                                               Style="{StaticResource AddressStyle}"
+                                               AutomationProperties.AccessibilityView="Raw" />
+                                    <TextBlock Text="{x:Bind CategoryName, Mode=OneWay}"
+                                               Style="{StaticResource CaptionStyle}"
+                                               AutomationProperties.AccessibilityView="Raw" />
+                                </StackPanel>
+                                <Border Grid.Column="2"
+                                        Background="{ThemeResource AppErrorTileBrush}"
+                                        CornerRadius="10"
+                                        Padding="8,2"
+                                        VerticalAlignment="Center"
+                                        Visibility="{x:Bind IsBroken, Mode=OneWay}">
+                                    <TextBlock local:Text.Uid="Item_BrokenBadge"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource AppErrorTileTextBrush}"
+                                               AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                                <Border Grid.Column="3"
+                                        Background="{ThemeResource AppIconTileBrush}"
+                                        CornerRadius="10"
+                                        Padding="8,2"
+                                        VerticalAlignment="Center"
+                                        Visibility="{x:Bind IsWaiting, Mode=OneWay}">
+                                    <TextBlock local:Text.Uid="Item_WaitingBadge"
+                                               Style="{StaticResource CaptionTextBlockStyle}"
+                                               Foreground="{ThemeResource AppIconTileGlyphBrush}"
+                                               AutomationProperties.AccessibilityView="Raw" />
+                                </Border>
+                                <FontIcon Grid.Column="4"
+                                          Glyph="&#xE735;"
+                                          FontSize="16"
+                                          Foreground="{ThemeResource AppAccentTextBrush}"
+                                          Visibility="{x:Bind IsFavorite, Mode=OneWay}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                    <ListView.ContextFlyout>
+                        <MenuFlyout x:Name="ItemContextMenu" Opening="OnContextMenuOpening">
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuOpen" Click="OnOpenClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8A7;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuCopy" Tag="copy" KeyboardAcceleratorTextOverride="Ctrl+C" Click="OnCopyClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8C8;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuShare" Tag="share" Click="OnShareClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE72D;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuEmail" Tag="email" Click="OnEmailClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE715;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuPublicLink" Tag="publink" Click="OnShareLinkClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE774;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuEdit" Tag="edit" KeyboardAcceleratorTextOverride="Ctrl+E" Click="OnEditClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE70F;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuTags" Tag="tags" Click="OnEditTagsClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8EC;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="FavoriteMenuItem" Click="OnFavoriteClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE734;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuHistory" Tag="history" Click="OnHistoryClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE81C;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuCheck" Tag="check" Click="OnCheckLinkClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE945;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem local:Text.Uid="Main_MenuArchive" Tag="archive" Click="OnArchiveClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE7B8;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="DeleteMenuItem" local:Text.Uid="Main_MenuDelete" Click="OnDeleteClick">
+                                <MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </ListView.ContextFlyout>
+                </ListView>
+
+                <StackPanel x:Name="EmptyState"
+                            Visibility="Collapsed"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Spacing="12"
+                            MaxWidth="360">
+                    <Border Style="{StaticResource IconTileStyle}">
+                        <FontIcon Glyph="&#xE71B;" FontSize="16" Foreground="{ThemeResource AppIconTileGlyphBrush}" />
+                    </Border>
+                    <TextBlock x:Name="EmptyStateText"
+                               Style="{StaticResource SecondaryTextStyle}"
+                               TextAlignment="Center" />
+                </StackPanel>
             </Grid>
         </Border>
 
-        <StackPanel Grid.Row="4"
-                    x:Name="BulkBar"
-                    Orientation="Horizontal"
-                    Spacing="8"
+        <CommandBar x:Name="BulkBar"
+                    Grid.Row="3"
+                    local:Text.Uid="Main_BulkBar"
+                    Background="Transparent"
+                    DefaultLabelPosition="Right"
+                    OverflowButtonVisibility="Auto"
                     Visibility="Collapsed">
-            <TextBlock x:Name="BulkCountText"
-                       VerticalAlignment="Center"
-                       FontSize="12" />
-            <Button local:Text.Uid="Main_BulkOpen" Click="OnBulkOpenClick" />
-            <Button local:Text.Uid="Main_BulkCopy" Click="OnBulkCopyClick" />
-            <Button local:Text.Uid="Main_BulkCollection" Click="OnBulkCollectionClick" />
-            <Button local:Text.Uid="Main_BulkDelete" Click="OnBulkDeleteClick" />
-        </StackPanel>
+            <CommandBar.Content>
+                <TextBlock x:Name="BulkCountText"
+                           Style="{StaticResource SecondaryTextStyle}"
+                           Margin="12,14,0,0" />
+            </CommandBar.Content>
+            <AppBarButton local:Text.Uid="Main_BulkOpen" Click="OnBulkOpenClick">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE8A7;" /></AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton local:Text.Uid="Main_BulkCopy" Click="OnBulkCopyClick">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE8C8;" /></AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton local:Text.Uid="Main_BulkCollection" Click="OnBulkCollectionClick">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE71D;" /></AppBarButton.Icon>
+            </AppBarButton>
+            <AppBarButton local:Text.Uid="Main_BulkDelete" Click="OnBulkDeleteClick">
+                <AppBarButton.Icon><FontIcon Glyph="&#xE74D;" /></AppBarButton.Icon>
+            </AppBarButton>
+        </CommandBar>
 
-        <TextBlock Grid.Row="5"
-                   x:Name="DetailsText"
-                   local:Text.Uid="Main_DetailsText"
-                   Opacity="0.85"
-                   FontSize="12"
-                   TextWrapping="Wrap" />
-
-        <TextBlock Grid.Row="6"
-                   x:Name="StatusText"
+        <TextBlock x:Name="StatusText"
+                   Grid.Row="4"
                    local:Text.Uid="Main_StatusText"
-                   Opacity="0.9"
-                   FontSize="12"
+                   Style="{StaticResource CaptionStyle}"
                    AutomationProperties.LiveSetting="Polite" />
     </Grid>
 </Page>

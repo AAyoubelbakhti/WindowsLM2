@@ -16,16 +16,16 @@
     <value>Added: {0}</value>
   </data>
   <data name="Actions_AddQueued" xml:space="preserve">
-    <value>Offline, queued: {0}.</value>
+    <value>No connection: {0} is saved on this device and will be sent once it is back.</value>
   </data>
   <data name="Actions_Archived" xml:space="preserve">
     <value>Archived: {0}. Ctrl+Z to undo.</value>
   </data>
   <data name="Actions_ArchiveError" xml:space="preserve">
-    <value>Error archiving: {0}</value>
+    <value>Could not archive. {0}</value>
   </data>
   <data name="Actions_ArchiveQueued" xml:space="preserve">
-    <value>Offline, archive queued: {0}.</value>
+    <value>No connection: {0} will be archived on the server once it is back.</value>
   </data>
   <data name="Actions_CheckingLink" xml:space="preserve">
     <value>Checking: {0}…</value>
@@ -33,77 +33,65 @@
   <data name="Actions_CheckingLinks" xml:space="preserve">
     <value>Checking links…</value>
   </data>
-  <data name="Actions_CheckInvalidSession" xml:space="preserve">
-    <value>Session not valid for checking links.</value>
-  </data>
   <data name="Actions_CheckLinkError" xml:space="preserve">
-    <value>Error checking the link: {0}</value>
+    <value>Could not check the link. {0}</value>
   </data>
   <data name="Actions_CheckLinkFailed" xml:space="preserve">
     <value>The link could not be checked.</value>
   </data>
   <data name="Actions_CheckLinksDone" xml:space="preserve">
-    <value>Checked {0}: {1} broken, {2} working.</value>
+    <value>Checked: {0}. Broken: {1}. Working: {2}.</value>
   </data>
   <data name="Actions_CheckLinksError" xml:space="preserve">
-    <value>Error checking links: {0}</value>
+    <value>Could not check the links. {0}</value>
   </data>
   <data name="Actions_CheckLinksFailed" xml:space="preserve">
     <value>The links could not be checked.</value>
   </data>
   <data name="Actions_CheckLinksPending" xml:space="preserve">
-    <value>Checked {0}: {1} broken. {2} left: check again.</value>
+    <value>Checked: {0}. Broken: {1}. Still to check: {2}.</value>
   </data>
   <data name="Actions_Copied" xml:space="preserve">
     <value>Copied: {0}</value>
   </data>
   <data name="Actions_CopyError" xml:space="preserve">
-    <value>Error copying: {0}</value>
+    <value>Could not copy. {0}</value>
   </data>
   <data name="Actions_DeleteConfirmButton" xml:space="preserve">
     <value>Delete</value>
   </data>
   <data name="Actions_DeleteConfirmMessage" xml:space="preserve">
-    <value>Delete the item “{0}”?</value>
+    <value>Delete “{0}”? It can be undone with Ctrl+Z.</value>
   </data>
   <data name="Actions_DeleteConfirmTitle" xml:space="preserve">
-    <value>Confirm deletion</value>
+    <value>Delete link</value>
   </data>
   <data name="Actions_Deleted" xml:space="preserve">
     <value>Deleted: {0}. Ctrl+Z to undo.</value>
   </data>
   <data name="Actions_DeleteError" xml:space="preserve">
-    <value>Error deleting: {0}</value>
+    <value>Could not delete. {0}</value>
   </data>
   <data name="Actions_DeleteQueued" xml:space="preserve">
-    <value>Offline, deletion queued: {0}.</value>
+    <value>No connection: {0} will be deleted from the server once it is back.</value>
   </data>
-  <data name="Actions_DuplicateCancelled" xml:space="preserve">
-    <value>Canceled: that address was already saved.</value>
-  </data>
-  <data name="Actions_DuplicateConfirm" xml:space="preserve">
-    <value>Save anyway</value>
-  </data>
-  <data name="Actions_DuplicateMessage" xml:space="preserve">
-    <value>This address is already saved as “{0}”. Save it anyway?</value>
-  </data>
-  <data name="Actions_DuplicateTitle" xml:space="preserve">
-    <value>Duplicate link</value>
+  <data name="Actions_EmailSent" xml:space="preserve">
+    <value>Sent by email: {0}</value>
   </data>
   <data name="Actions_Exported" xml:space="preserve">
     <value>Exported to {0}</value>
   </data>
   <data name="Actions_ExportError" xml:space="preserve">
-    <value>Error exporting: {0}</value>
+    <value>Could not export. {0}</value>
   </data>
   <data name="Actions_Favorited" xml:space="preserve">
     <value>Marked as favorite: {0}</value>
   </data>
   <data name="Actions_FavoriteError" xml:space="preserve">
-    <value>Error with favorite: {0}</value>
+    <value>Could not change the favorite. {0}</value>
   </data>
   <data name="Actions_FavoriteQueued" xml:space="preserve">
-    <value>Offline, favorite queued: {0}.</value>
+    <value>No connection: {0} will be marked as a favorite once it is back.</value>
   </data>
   <data name="Actions_HistoryDisabledMessage" xml:space="preserve">
     <value>Turn on Save the change history in Settings.</value>
@@ -112,22 +100,25 @@
     <value>History is off</value>
   </data>
   <data name="Actions_HistoryError" xml:space="preserve">
-    <value>Error loading history: {0}</value>
+    <value>Could not open the history. {0}</value>
   </data>
   <data name="Actions_Imported" xml:space="preserve">
-    <value>Import: {0} new, {1} skipped.</value>
+    <value>Imported: {0}. Left out because their title was already there: {1}.</value>
   </data>
   <data name="Actions_ImportError" xml:space="preserve">
-    <value>Error importing: {0}</value>
+    <value>Could not import. {0}</value>
   </data>
   <data name="Actions_Importing" xml:space="preserve">
     <value>Importing…</value>
   </data>
-  <data name="Actions_InvalidValue" xml:space="preserve">
-    <value>This does not look like a web address or a file path.</value>
+  <data name="Actions_ImportWaiting" xml:space="preserve">
+    <value>Kept on this computer until they can be sent: {0}.</value>
   </data>
-  <data name="Actions_ItemCount" xml:space="preserve">
-    <value>{0} items.</value>
+  <data name="Actions_ItemCountMany" xml:space="preserve">
+    <value>{0} links.</value>
+  </data>
+  <data name="Actions_ItemCountOne" xml:space="preserve">
+    <value>1 link.</value>
   </data>
   <data name="Actions_LinkBroken" xml:space="preserve">
     <value>Broken: {0}</value>
@@ -144,32 +135,26 @@
   <data name="Actions_ManageTagsTitle" xml:space="preserve">
     <value>Tags</value>
   </data>
+  <data name="Actions_NoneSent" xml:space="preserve">
+    <value>Those links have not reached the server yet. The collection can be created once they do.</value>
+  </data>
   <data name="Actions_NoVisibleLinks" xml:space="preserve">
     <value>There are no visible links to include. Change the search or the filters.</value>
-  </data>
-  <data name="Actions_OpenBrowserError" xml:space="preserve">
-    <value>The browser could not be opened: {0}</value>
   </data>
   <data name="Actions_Opened" xml:space="preserve">
     <value>Opened: {0}</value>
   </data>
   <data name="Actions_OpenError" xml:space="preserve">
-    <value>Could not open: {0}</value>
-  </data>
-  <data name="Actions_ReloadError" xml:space="preserve">
-    <value>Error reloading: {0}</value>
+    <value>Could not open. {0}</value>
   </data>
   <data name="Actions_Reloading" xml:space="preserve">
     <value>Reloading…</value>
   </data>
   <data name="Actions_ShareError" xml:space="preserve">
-    <value>The share panel could not be opened: {0}</value>
+    <value>Could not share. {0}</value>
   </data>
   <data name="Actions_ShareLaunched" xml:space="preserve">
     <value>Share panel opened for {0}.</value>
-  </data>
-  <data name="Actions_TagsError" xml:space="preserve">
-    <value>Error with tags: {0}</value>
   </data>
   <data name="Actions_TagsUpdated" xml:space="preserve">
     <value>Tags updated.</value>
@@ -184,13 +169,16 @@
     <value>Removed from favorites: {0}</value>
   </data>
   <data name="Actions_UnfavoriteQueued" xml:space="preserve">
-    <value>Offline, favorite removal queued: {0}.</value>
+    <value>No connection: {0} will be removed from favorites once it is back.</value>
+  </data>
+  <data name="Actions_Unsent" xml:space="preserve">
+    <value>This link has not reached the server yet. That can be done once it does.</value>
   </data>
   <data name="Actions_Updated" xml:space="preserve">
     <value>Updated: {0}</value>
   </data>
   <data name="Actions_UpdateQueued" xml:space="preserve">
-    <value>Offline, changes queued: {0}.</value>
+    <value>No connection: the changes to {0} will be sent once it is back.</value>
   </data>
   <data name="AddEdit_CategoryCombo.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Category</value>
@@ -198,8 +186,8 @@
   <data name="AddEdit_CategoryCombo.Header" xml:space="preserve">
     <value>Category</value>
   </data>
-  <data name="AddEdit_CategoryCreateFailed" xml:space="preserve">
-    <value>The category could not be created: {0}</value>
+  <data name="AddEdit_CategoryCreated" xml:space="preserve">
+    <value>Category created: {0}</value>
   </data>
   <data name="AddEdit_CreateCategoryButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Create category</value>
@@ -228,6 +216,9 @@
   <data name="AddEdit_Dialog.PrimaryButtonText" xml:space="preserve">
     <value>Save</value>
   </data>
+  <data name="AddEdit_Duplicate" xml:space="preserve">
+    <value>That address is already saved as “{0}”. Saving again adds it anyway.</value>
+  </data>
   <data name="AddEdit_InvalidValue" xml:space="preserve">
     <value>This does not look like a web address or a file path.</value>
   </data>
@@ -246,11 +237,14 @@
   <data name="AddEdit_NoCategory" xml:space="preserve">
     <value>No category</value>
   </data>
+  <data name="AddEdit_Saving" xml:space="preserve">
+    <value>Saving…</value>
+  </data>
   <data name="AddEdit_SearchingTitle" xml:space="preserve">
     <value>Looking up the title…</value>
   </data>
-  <data name="AddEdit_TagCreateFailed" xml:space="preserve">
-    <value>The tag could not be created: {0}</value>
+  <data name="AddEdit_TagCreated" xml:space="preserve">
+    <value>Tag created: {0}</value>
   </data>
   <data name="AddEdit_TagsHeading.Text" xml:space="preserve">
     <value>Tags</value>
@@ -259,31 +253,34 @@
     <value>Available tags</value>
   </data>
   <data name="AddEdit_TitleAdd" xml:space="preserve">
-    <value>Add item</value>
+    <value>Add link</value>
   </data>
   <data name="AddEdit_TitleBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Item title</value>
+    <value>Title</value>
   </data>
   <data name="AddEdit_TitleBox.Header" xml:space="preserve">
     <value>Title</value>
   </data>
   <data name="AddEdit_TitleEdit" xml:space="preserve">
-    <value>Edit item</value>
+    <value>Edit link</value>
+  </data>
+  <data name="AddEdit_TitleFound" xml:space="preserve">
+    <value>Title of the page: {0}</value>
   </data>
   <data name="AddEdit_TitleRequired" xml:space="preserve">
-    <value>Enter a title or use a URL with OpenGraph.</value>
+    <value>The title is missing.</value>
   </data>
   <data name="AddEdit_TitleSuggested" xml:space="preserve">
-    <value>Title suggested. Check it and press Save again.</value>
+    <value>This is the title of the page. Saving again accepts it.</value>
   </data>
   <data name="AddEdit_ValueBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
-    <value>URL or file path</value>
+    <value>The address of a page or the path of a file or folder.</value>
   </data>
   <data name="AddEdit_ValueBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Value</value>
+    <value>Address or path</value>
   </data>
   <data name="AddEdit_ValueBox.Header" xml:space="preserve">
-    <value>Value (URL or path)</value>
+    <value>Address or path</value>
   </data>
   <data name="App_LanguageTag" xml:space="preserve">
     <value>en</value>
@@ -292,13 +289,16 @@
     <value>The Supabase configuration is missing. Set LM_SUPABASE_URL and LM_SUPABASE_ANON_KEY, or place appsettings.Local.json next to the executable.</value>
   </data>
   <data name="App_SupabaseInitFailed" xml:space="preserve">
-    <value>Supabase could not be started: {0}</value>
+    <value>The app could not get ready. {0}</value>
   </data>
   <data name="Archived_ConfirmDeleteButton.Content" xml:space="preserve">
     <value>Confirm deletion</value>
   </data>
   <data name="Archived_CountMany" xml:space="preserve">
     <value>{0} archived.</value>
+  </data>
+  <data name="Archived_CountNone" xml:space="preserve">
+    <value>Nothing is archived.</value>
   </data>
   <data name="Archived_CountOne" xml:space="preserve">
     <value>1 archived.</value>
@@ -334,22 +334,22 @@
     <value>Restored: {0}</value>
   </data>
   <data name="Auth_AlreadyRegistered" xml:space="preserve">
-    <value>There is already an account with that email. Choose Sign in instead.</value>
+    <value>There is already an account with that email address. To sign in, choose I have an account.</value>
   </data>
   <data name="Auth_Cancelled" xml:space="preserve">
     <value>Operation canceled.</value>
   </data>
-  <data name="Auth_EmptySession" xml:space="preserve">
-    <value>Supabase returned an empty session.</value>
-  </data>
   <data name="Auth_InvalidCredentials" xml:space="preserve">
-    <value>The email or the password is not correct.</value>
+    <value>The email address or the password is not correct.</value>
   </data>
   <data name="Auth_NotConfirmed" xml:space="preserve">
-    <value>The email is not confirmed yet: the link is in the email from LinkManager.</value>
+    <value>The email address has to be confirmed: the link is in the message from LinkManager.</value>
   </data>
   <data name="Auth_RateLimited" xml:space="preserve">
     <value>Too many attempts in a row. Wait a moment and try again.</value>
+  </data>
+  <data name="Auth_WeakPassword" xml:space="preserve">
+    <value>The password is too easy to guess.</value>
   </data>
   <data name="Common_Accept" xml:space="preserve">
     <value>OK</value>
@@ -363,8 +363,8 @@
   <data name="Common_Error" xml:space="preserve">
     <value>Error: {0}</value>
   </data>
-  <data name="Dialog_ErrorDetail" xml:space="preserve">
-    <value>{0}: {1}</value>
+  <data name="Dialog_Busy" xml:space="preserve">
+    <value>The previous change is still being made.</value>
   </data>
   <data name="Dialog_ExpiryNever" xml:space="preserve">
     <value>Never expires</value>
@@ -381,6 +381,9 @@
   <data name="Dialog_Generating" xml:space="preserve">
     <value>Generating…</value>
   </data>
+  <data name="Dialog_NameRequired" xml:space="preserve">
+    <value>A name is needed.</value>
+  </data>
   <data name="Dialog_UrlCopied" xml:space="preserve">
     <value>URL copied to the clipboard.</value>
   </data>
@@ -394,16 +397,16 @@
     <value>Send by email</value>
   </data>
   <data name="EmailShare_EmailBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Recipient email</value>
+    <value>Recipient email address</value>
   </data>
   <data name="EmailShare_EmailBox.Header" xml:space="preserve">
-    <value>Recipient email</value>
+    <value>Recipient email address</value>
   </data>
   <data name="EmailShare_EmailBox.PlaceholderText" xml:space="preserve">
     <value>recipient@example.com</value>
   </data>
   <data name="EmailShare_InvalidEmail" xml:space="preserve">
-    <value>The email is not valid.</value>
+    <value>The email address is not valid.</value>
   </data>
   <data name="EmailShare_ItemLabel" xml:space="preserve">
     <value>Item: {0}</value>
@@ -412,13 +415,37 @@
     <value>Optional message</value>
   </data>
   <data name="EmailShare_MessageBox.Header" xml:space="preserve">
-    <value>Message (optional, max. 500)</value>
-  </data>
-  <data name="EmailShare_NoSession" xml:space="preserve">
-    <value>No session.</value>
+    <value>Message (optional)</value>
   </data>
   <data name="EmailShare_Sending" xml:space="preserve">
     <value>Sending…</value>
+  </data>
+  <data name="Error_Browser" xml:space="preserve">
+    <value>Could not open the browser.</value>
+  </data>
+  <data name="Error_CategoryGone" xml:space="preserve">
+    <value>That category no longer exists.</value>
+  </data>
+  <data name="Error_CategoryTaken" xml:space="preserve">
+    <value>There is already a category with that name.</value>
+  </data>
+  <data name="Error_Disk" xml:space="preserve">
+    <value>Could not read or save on this device.</value>
+  </data>
+  <data name="Error_Offline" xml:space="preserve">
+    <value>There is no connection to the server.</value>
+  </data>
+  <data name="Error_Session" xml:space="preserve">
+    <value>The session has expired. Sign in again.</value>
+  </data>
+  <data name="Error_TagTaken" xml:space="preserve">
+    <value>There is already a tag with that name.</value>
+  </data>
+  <data name="Error_TitleTaken" xml:space="preserve">
+    <value>There is already a link with that title. It may be in Archived.</value>
+  </data>
+  <data name="Error_Unexpected" xml:space="preserve">
+    <value>Something unexpected went wrong.</value>
   </data>
   <data name="Filters_AllFeminine" xml:space="preserve">
     <value>All</value>
@@ -507,27 +534,6 @@
   <data name="Filters_TypePaths" xml:space="preserve">
     <value>Paths only</value>
   </data>
-  <data name="Help_Body" xml:space="preserve">
-    <value>Global ({0} opens the command layer):
-  G  Show the manager
-  F  Show the manager and search (focus on the search box)
-  L  Capture the link from the active browser
-  R  Capture the path from File Explorer
-  A  Open the link/path from the clipboard
-  P  Save the link/path from the clipboard
-  H  This help
-
-In the list:
-  Ctrl+N Add · Ctrl+E Edit · Ctrl+C Copy · Del Delete
-  Ctrl+F Search · Ctrl+L Filters · F5 Reload
-  Enter / double-click Open · Right-click or Shift+F10 More actions
-  Ctrl+click or Shift+arrows Select several (bulk actions)
-
-In Settings: Escape goes back to the list.</value>
-  </data>
-  <data name="Help_Title" xml:space="preserve">
-    <value>Keyboard shortcuts</value>
-  </data>
   <data name="History_Archived" xml:space="preserve">
     <value>Archived</value>
   </data>
@@ -576,11 +582,14 @@ In Settings: Escape goes back to the list.</value>
   <data name="Import_UnknownJsonFormat" xml:space="preserve">
     <value>The JSON format is not recognized.</value>
   </data>
+  <data name="Import_Unreadable" xml:space="preserve">
+    <value>That file cannot be read.</value>
+  </data>
+  <data name="Item_BrokenBadge.Text" xml:space="preserve">
+    <value>Broken</value>
+  </data>
   <data name="Item_BrokenLink" xml:space="preserve">
     <value>Broken link</value>
-  </data>
-  <data name="Item_BrokenShort" xml:space="preserve">
-    <value>Broken</value>
   </data>
   <data name="Item_Favorite" xml:space="preserve">
     <value>Favorite</value>
@@ -594,14 +603,14 @@ In Settings: Escape goes back to the list.</value>
   <data name="Item_TypeUrl" xml:space="preserve">
     <value>Link</value>
   </data>
+  <data name="Item_WaitingBadge.Text" xml:space="preserve">
+    <value>Not sent</value>
+  </data>
   <data name="ItemTags_CreateButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Create tag</value>
   </data>
   <data name="ItemTags_CreateButton.Content" xml:space="preserve">
     <value>Create</value>
-  </data>
-  <data name="ItemTags_CreateError" xml:space="preserve">
-    <value>The tag could not be created: {0}</value>
   </data>
   <data name="ItemTags_Dialog.CloseButtonText" xml:space="preserve">
     <value>Cancel</value>
@@ -620,9 +629,6 @@ In Settings: Escape goes back to the list.</value>
   </data>
   <data name="ItemTags_NewTagBox.PlaceholderText" xml:space="preserve">
     <value>New tag…</value>
-  </data>
-  <data name="ItemTags_SaveError" xml:space="preserve">
-    <value>Error saving: {0}</value>
   </data>
   <data name="ItemTags_TagsList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Available tags</value>
@@ -645,14 +651,11 @@ In Settings: Escape goes back to the list.</value>
   <data name="JumpList_SearchTitle" xml:space="preserve">
     <value>Search</value>
   </data>
-  <data name="Layer_AddError" xml:space="preserve">
-    <value>Error adding: {0}</value>
+  <data name="Key_Delete" xml:space="preserve">
+    <value>Del</value>
   </data>
   <data name="Layer_BrowserUrlUnreadable" xml:space="preserve">
-    <value>The browser URL could not be read.</value>
-  </data>
-  <data name="Layer_CapturedValueInvalid" xml:space="preserve">
-    <value>The captured value is not a valid URL or path.</value>
+    <value>Could not read the address in the browser.</value>
   </data>
   <data name="Layer_ClipboardEmpty" xml:space="preserve">
     <value>The clipboard is empty.</value>
@@ -661,13 +664,13 @@ In Settings: Escape goes back to the list.</value>
     <value>The clipboard has no text.</value>
   </data>
   <data name="Layer_ClipboardNotTarget" xml:space="preserve">
-    <value>The clipboard does not contain a URL or path.</value>
+    <value>There is no address or path in the clipboard.</value>
   </data>
   <data name="Layer_ClipboardOpenError" xml:space="preserve">
-    <value>The clipboard could not be opened: {0}</value>
+    <value>Could not open what is in the clipboard.</value>
   </data>
   <data name="Layer_ClipboardReadError" xml:space="preserve">
-    <value>The clipboard could not be read: {0}</value>
+    <value>Could not read the clipboard.</value>
   </data>
   <data name="Layer_Dialog.CloseButtonText" xml:space="preserve">
     <value>Cancel</value>
@@ -700,7 +703,7 @@ In Settings: Escape goes back to the list.</value>
     <value>No File Explorer window behind the layer.</value>
   </data>
   <data name="Layer_NotificationQueued" xml:space="preserve">
-    <value>Link queued</value>
+    <value>Link saved on this device</value>
   </data>
   <data name="Layer_NotificationSaved" xml:space="preserve">
     <value>Link saved</value>
@@ -708,20 +711,14 @@ In Settings: Escape goes back to the list.</value>
   <data name="Layer_Prompt.Text" xml:space="preserve">
     <value>Press a key:</value>
   </data>
+  <data name="Layer_SignInFirst" xml:space="preserve">
+    <value>To save a link, sign in first.</value>
+  </data>
   <data name="Login_AccountCreated" xml:space="preserve">
-    <value>Account created. Confirm it with the link in the email before signing in.</value>
+    <value>Account created. Before signing in, confirm it with the link in the email.</value>
   </data>
-  <data name="Login_BrowserOpenError" xml:space="preserve">
-    <value>The browser could not be opened: {0}</value>
-  </data>
-  <data name="Login_BusyRing.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Processing</value>
-  </data>
-  <data name="Login_ConnectError" xml:space="preserve">
-    <value>Error connecting: {0}</value>
-  </data>
-  <data name="Login_Connecting" xml:space="preserve">
-    <value>Connecting to Supabase…</value>
+  <data name="Login_CancelButton.Content" xml:space="preserve">
+    <value>Cancel</value>
   </data>
   <data name="Login_DiscordButton.Content" xml:space="preserve">
     <value>Continue with Discord</value>
@@ -748,10 +745,10 @@ In Settings: Escape goes back to the list.</value>
     <value>Continue with GitHub</value>
   </data>
   <data name="Login_InvalidEmail" xml:space="preserve">
-    <value>The email is not valid.</value>
+    <value>The email address is not valid.</value>
   </data>
-  <data name="Login_ModeLabel.Text" xml:space="preserve">
-    <value>Mode</value>
+  <data name="Login_ModeRadios.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Account</value>
   </data>
   <data name="Login_OAuthIncomplete" xml:space="preserve">
     <value>Sign-in with {0} could not be completed. Try again.</value>
@@ -759,10 +756,7 @@ In Settings: Escape goes back to the list.</value>
   <data name="Login_OpeningProvider" xml:space="preserve">
     <value>Opening {0} in the browser…</value>
   </data>
-  <data name="Login_OtherMethodsExpander.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Other ways to sign in</value>
-  </data>
-  <data name="Login_OtherMethodsExpander.Header" xml:space="preserve">
+  <data name="Login_OtherMethodsHeading.Text" xml:space="preserve">
     <value>Other ways to sign in</value>
   </data>
   <data name="Login_OtherMethodsNote.Text" xml:space="preserve">
@@ -789,17 +783,8 @@ In Settings: Escape goes back to the list.</value>
   <data name="Login_ResetEmailSent" xml:space="preserve">
     <value>An email was sent to {0}.</value>
   </data>
-  <data name="Login_SignInMode.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Mode: sign in with an existing account</value>
-  </data>
   <data name="Login_SignInMode.Content" xml:space="preserve">
-    <value>Sign in</value>
-  </data>
-  <data name="Login_SignInPrompt" xml:space="preserve">
-    <value>Sign in to sync the links.</value>
-  </data>
-  <data name="Login_SignUpMode.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Mode: create a new account</value>
+    <value>I have an account</value>
   </data>
   <data name="Login_SignUpMode.Content" xml:space="preserve">
     <value>Create account</value>
@@ -809,9 +794,6 @@ In Settings: Escape goes back to the list.</value>
   </data>
   <data name="Login_SignUpWebButton.Content" xml:space="preserve">
     <value>Create the account on the website</value>
-  </data>
-  <data name="Login_SignUpWebNote.Text" xml:space="preserve">
-    <value>To confirm the email in the browser instead.</value>
   </data>
   <data name="Login_SubmitButton.Content" xml:space="preserve">
     <value>Sign in</value>
@@ -825,115 +807,94 @@ In Settings: Escape goes back to the list.</value>
   <data name="Login_SubtitleText.Text" xml:space="preserve">
     <value>Sign in to sync the links.</value>
   </data>
-  <data name="Login_SupabaseUnavailable" xml:space="preserve">
-    <value>Supabase is not available.</value>
-  </data>
   <data name="Login_Title.Text" xml:space="preserve">
     <value>LinkManager</value>
+  </data>
+  <data name="Login_WaitingForBrowser" xml:space="preserve">
+    <value>It has to be finished in the browser. The Cancel button lets you sign in another way.</value>
   </data>
   <data name="Login_WebSignUpOpened" xml:space="preserve">
     <value>The website is open to create the account. Come back here when done.</value>
   </data>
+  <data name="Login_Working" xml:space="preserve">
+    <value>Connecting…</value>
+  </data>
   <data name="Main_AddButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Add item</value>
+    <value>Add link</value>
   </data>
   <data name="Main_AddButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
-    <value>Add a link or path (Ctrl+N)</value>
+    <value>Add a link or a path (Ctrl+N)</value>
   </data>
-  <data name="Main_AddButton.Label" xml:space="preserve">
-    <value>Add item</value>
+  <data name="Main_AddLabel.Text" xml:space="preserve">
+    <value>Add link</value>
   </data>
-  <data name="Main_Archived.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>View and restore archived items</value>
-  </data>
-  <data name="Main_Archived.Label" xml:space="preserve">
+  <data name="Main_Archived.Text" xml:space="preserve">
     <value>Archived…</value>
   </data>
-  <data name="Main_BulkBarHidden" xml:space="preserve">
-    <value>Action bar hidden.</value>
+  <data name="Main_BulkBar.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Actions on the selected links</value>
   </data>
   <data name="Main_BulkCollection.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Create a collection with the selected items</value>
+    <value>Create a public collection with the selected links</value>
   </data>
-  <data name="Main_BulkCollection.Content" xml:space="preserve">
+  <data name="Main_BulkCollection.Label" xml:space="preserve">
     <value>Create collection…</value>
   </data>
   <data name="Main_BulkCopied" xml:space="preserve">
     <value>URLs copied: {0}.</value>
   </data>
   <data name="Main_BulkCopy.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Copy the URLs of the selected items</value>
+    <value>Copy the addresses of the selected links</value>
   </data>
-  <data name="Main_BulkCopy.Content" xml:space="preserve">
+  <data name="Main_BulkCopy.Label" xml:space="preserve">
     <value>Copy</value>
   </data>
-  <data name="Main_BulkCopyError" xml:space="preserve">
-    <value>Error copying: {0}</value>
-  </data>
   <data name="Main_BulkDelete.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Delete the selected items</value>
+    <value>Delete the selected links</value>
   </data>
-  <data name="Main_BulkDelete.Content" xml:space="preserve">
+  <data name="Main_BulkDelete.Label" xml:space="preserve">
     <value>Delete…</value>
   </data>
-  <data name="Main_BulkDeleteButton" xml:space="preserve">
-    <value>Delete</value>
-  </data>
   <data name="Main_BulkDeleteConfirm" xml:space="preserve">
-    <value>Delete {0} items? It can be undone with Ctrl+Z.</value>
+    <value>Delete {0} links? It can be undone with Ctrl+Z.</value>
   </data>
   <data name="Main_BulkDeleted" xml:space="preserve">
-    <value>Deleted {0} of {1}. Ctrl+Z to undo.</value>
-  </data>
-  <data name="Main_BulkDeletedQueued" xml:space="preserve">
-    <value>Of {2}: {0} deleted, {1} queued offline.</value>
+    <value>{0} links deleted. Ctrl+Z to undo.</value>
   </data>
   <data name="Main_BulkDeleteTitle" xml:space="preserve">
-    <value>Confirm deletion of several items</value>
+    <value>Delete several links</value>
   </data>
   <data name="Main_BulkOpen.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Open the selected items</value>
+    <value>Open the selected links</value>
   </data>
-  <data name="Main_BulkOpen.Content" xml:space="preserve">
+  <data name="Main_BulkOpen.Label" xml:space="preserve">
     <value>Open</value>
   </data>
   <data name="Main_BulkOpened" xml:space="preserve">
     <value>Opened {0} of {1}.</value>
   </data>
   <data name="Main_BulkQueuedOnly" xml:space="preserve">
-    <value>Offline, {0} of {1} deletions queued.</value>
+    <value>No connection: {0} links will be deleted from the server once it is back.</value>
   </data>
   <data name="Main_BulkSelectedAnnounce" xml:space="preserve">
-    <value>{0} items selected. Action bar available.</value>
+    <value>{0} links selected. The actions are after the list.</value>
   </data>
   <data name="Main_BulkSelectedCount" xml:space="preserve">
     <value>{0} selected</value>
   </data>
-  <data name="Main_CheckLinks.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Check all links for broken ones</value>
-  </data>
-  <data name="Main_CheckLinks.Label" xml:space="preserve">
-    <value>Check for broken links</value>
-  </data>
-  <data name="Main_DetailsText.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Details of the selected item</value>
+  <data name="Main_CheckLinks.Text" xml:space="preserve">
+    <value>Check all links</value>
   </data>
   <data name="Main_EmptyFiltered" xml:space="preserve">
     <value>No results for the search or the filters.</value>
   </data>
   <data name="Main_EmptyNone" xml:space="preserve">
-    <value>No links yet. Add item creates the first one.</value>
+    <value>There are no links yet. Ctrl+N adds the first one.</value>
   </data>
-  <data name="Main_Export.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Export links to JSON</value>
-  </data>
-  <data name="Main_Export.Label" xml:space="preserve">
-    <value>Export JSON…</value>
+  <data name="Main_Export.Text" xml:space="preserve">
+    <value>Export…</value>
   </data>
   <data name="Main_FavoriteAdd" xml:space="preserve">
-    <value>Mark as favorite</value>
-  </data>
-  <data name="Main_FavoriteMenuItem.Text" xml:space="preserve">
     <value>Mark as favorite</value>
   </data>
   <data name="Main_FavoriteRemove" xml:space="preserve">
@@ -954,12 +915,6 @@ In Settings: Escape goes back to the list.</value>
   <data name="Main_FiltersActive" xml:space="preserve">
     <value>Active: {0}</value>
   </data>
-  <data name="Main_FiltersButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Open filters</value>
-  </data>
-  <data name="Main_FiltersButton.Content" xml:space="preserve">
-    <value>Filters</value>
-  </data>
   <data name="Main_FiltersCount" xml:space="preserve">
     <value>Filters ({0})</value>
   </data>
@@ -972,32 +927,26 @@ In Settings: Escape goes back to the list.</value>
   <data name="Main_FilterTypeUrls" xml:space="preserve">
     <value>Type: links</value>
   </data>
-  <data name="Main_Import.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Import JSON or SQLite</value>
+  <data name="Main_Heading.Text" xml:space="preserve">
+    <value>Links</value>
   </data>
-  <data name="Main_Import.Label" xml:space="preserve">
+  <data name="Main_Import.Text" xml:space="preserve">
     <value>Import…</value>
   </data>
+  <data name="Main_ItemsList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>Ctrl or Shift selects several. Shift+F10 opens the actions.</value>
+  </data>
   <data name="Main_ItemsList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Saved links. Ctrl or Shift selects several.</value>
+    <value>Links</value>
   </data>
-  <data name="Main_ManageCategories.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Manage categories</value>
+  <data name="Main_ManageCategories.Text" xml:space="preserve">
+    <value>Categories…</value>
   </data>
-  <data name="Main_ManageCategories.Label" xml:space="preserve">
-    <value>Manage categories</value>
+  <data name="Main_ManageShared.Text" xml:space="preserve">
+    <value>Shared…</value>
   </data>
-  <data name="Main_ManageShared.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>View and revoke shared links and collections</value>
-  </data>
-  <data name="Main_ManageShared.Label" xml:space="preserve">
-    <value>Shared links…</value>
-  </data>
-  <data name="Main_ManageTags.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Manage tags</value>
-  </data>
-  <data name="Main_ManageTags.Label" xml:space="preserve">
-    <value>Manage tags</value>
+  <data name="Main_ManageTags.Text" xml:space="preserve">
+    <value>Tags…</value>
   </data>
   <data name="Main_MenuArchive.Text" xml:space="preserve">
     <value>Archive</value>
@@ -1005,11 +954,8 @@ In Settings: Escape goes back to the list.</value>
   <data name="Main_MenuCheck.Text" xml:space="preserve">
     <value>Check if the link works</value>
   </data>
-  <data name="Main_MenuCopy.KeyboardAcceleratorTextOverride" xml:space="preserve">
-    <value>Ctrl+C</value>
-  </data>
   <data name="Main_MenuCopy.Text" xml:space="preserve">
-    <value>Copy URL</value>
+    <value>Copy address</value>
   </data>
   <data name="Main_MenuDelete.Text" xml:space="preserve">
     <value>Delete</value>
@@ -1035,17 +981,20 @@ In Settings: Escape goes back to the list.</value>
   <data name="Main_MenuTags.Text" xml:space="preserve">
     <value>Tags…</value>
   </data>
-  <data name="Main_OpenWeb.Label" xml:space="preserve">
-    <value>Open web version</value>
+  <data name="Main_MoreButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>More options</value>
   </data>
-  <data name="Main_Reload.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Reload the list from Supabase (F5)</value>
+  <data name="Main_MoreButton.Content" xml:space="preserve">
+    <value>More</value>
   </data>
-  <data name="Main_Reload.Label" xml:space="preserve">
+  <data name="Main_OpenWeb.Text" xml:space="preserve">
+    <value>Open the web version</value>
+  </data>
+  <data name="Main_Reload.Text" xml:space="preserve">
     <value>Reload</value>
   </data>
   <data name="Main_ReloadError" xml:space="preserve">
-    <value>Error reloading: {0}</value>
+    <value>Could not reload. {0}</value>
   </data>
   <data name="Main_Results_Many" xml:space="preserve">
     <value>{0} results</value>
@@ -1060,30 +1009,21 @@ In Settings: Escape goes back to the list.</value>
     <value>Search by title, URL or description…</value>
   </data>
   <data name="Main_SettingsButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Open settings</value>
+    <value>Settings</value>
   </data>
   <data name="Main_SettingsButton.[using:Microsoft.UI.Xaml.Controls]ToolTipService.ToolTip" xml:space="preserve">
     <value>Open settings</value>
   </data>
-  <data name="Main_SettingsButton.Label" xml:space="preserve">
+  <data name="Main_SettingsLabel.Text" xml:space="preserve">
     <value>Settings</value>
   </data>
-  <data name="Main_ShareCollection.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Create a public collection with the visible links</value>
-  </data>
-  <data name="Main_ShareCollection.Label" xml:space="preserve">
+  <data name="Main_ShareCollection.Text" xml:space="preserve">
     <value>Create public collection…</value>
   </data>
-  <data name="Main_Shortcuts.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>View keyboard shortcuts</value>
-  </data>
-  <data name="Main_Shortcuts.Label" xml:space="preserve">
+  <data name="Main_Shortcuts.Text" xml:space="preserve">
     <value>Keyboard shortcuts</value>
   </data>
-  <data name="Main_SignOut.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Sign out and go back to the start screen</value>
-  </data>
-  <data name="Main_SignOut.Label" xml:space="preserve">
+  <data name="Main_SignOut.Text" xml:space="preserve">
     <value>Sign out</value>
   </data>
   <data name="Main_SortAlphaDesc" xml:space="preserve">
@@ -1108,16 +1048,13 @@ In Settings: Escape goes back to the list.</value>
     <value>The loaded translation was removed when the app was updated. It has to be loaded again.</value>
   </data>
   <data name="Main_UndoDeleteMany" xml:space="preserve">
-    <value>delete {0} items</value>
-  </data>
-  <data name="Main_UndoDeleteOne" xml:space="preserve">
-    <value>delete “{0}”</value>
+    <value>delete {0} links</value>
   </data>
   <data name="Main_UndoDone" xml:space="preserve">
     <value>Undone: {0}</value>
   </data>
   <data name="Main_UndoFailed" xml:space="preserve">
-    <value>Could not undo: {0}</value>
+    <value>Could not undo. {0}</value>
   </data>
   <data name="Main_Undoing" xml:space="preserve">
     <value>Undoing…</value>
@@ -1131,11 +1068,20 @@ In Settings: Escape goes back to the list.</value>
   <data name="ManageList_AddButton.Content" xml:space="preserve">
     <value>Add</value>
   </data>
+  <data name="ManageList_Added" xml:space="preserve">
+    <value>Added: {0}</value>
+  </data>
   <data name="ManageList_ConfirmDeleteButton.Content" xml:space="preserve">
     <value>Confirm deletion</value>
   </data>
-  <data name="ManageList_Count" xml:space="preserve">
+  <data name="ManageList_CountMany" xml:space="preserve">
     <value>{0} items.</value>
+  </data>
+  <data name="ManageList_CountNone" xml:space="preserve">
+    <value>The list is empty.</value>
+  </data>
+  <data name="ManageList_CountOne" xml:space="preserve">
+    <value>1 item.</value>
   </data>
   <data name="ManageList_DeleteButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Delete selected</value>
@@ -1146,17 +1092,20 @@ In Settings: Escape goes back to the list.</value>
   <data name="ManageList_DeleteConfirm" xml:space="preserve">
     <value>Delete “{0}”? Its links are not deleted.</value>
   </data>
+  <data name="ManageList_Deleted" xml:space="preserve">
+    <value>Deleted: {0}</value>
+  </data>
   <data name="ManageList_Dialog.CloseButtonText" xml:space="preserve">
     <value>Close</value>
-  </data>
-  <data name="ManageList_ItemsList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Existing items</value>
   </data>
   <data name="ManageList_NewNameBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>New item name</value>
   </data>
   <data name="ManageList_NewNameBox.PlaceholderText" xml:space="preserve">
     <value>Add new item…</value>
+  </data>
+  <data name="ManageList_NotRead" xml:space="preserve">
+    <value>The list could not be updated.</value>
   </data>
   <data name="ManageList_RenameBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Rename selected to</value>
@@ -1169,6 +1118,12 @@ In Settings: Escape goes back to the list.</value>
   </data>
   <data name="ManageList_RenameButton.Content" xml:space="preserve">
     <value>Save</value>
+  </data>
+  <data name="ManageList_Renamed" xml:space="preserve">
+    <value>{0} is now called {1}.</value>
+  </data>
+  <data name="ManageList_SameName" xml:space="preserve">
+    <value>It already has that name.</value>
   </data>
   <data name="OAuth_Error" xml:space="preserve">
     <value>Sign-in error: {0}</value>
@@ -1183,40 +1138,34 @@ In Settings: Escape goes back to the list.</value>
     <value>Signed in. Close this tab and go back to LinkManager.</value>
   </data>
   <data name="Repo_CategoryNotCreated" xml:space="preserve">
-    <value>The server did not return the created category (check RLS).</value>
+    <value>Could not create the category.</value>
   </data>
   <data name="Repo_DefaultCollectionName" xml:space="preserve">
     <value>Link collection</value>
   </data>
   <data name="Repo_ItemGone" xml:space="preserve">
-    <value>This item no longer exists (it may have been deleted on another device).</value>
-  </data>
-  <data name="Repo_ItemNotCreated" xml:space="preserve">
-    <value>The server did not return the created item (check RLS).</value>
+    <value>This link no longer exists. It may have been deleted on another device.</value>
   </data>
   <data name="Repo_MaxLinks" xml:space="preserve">
     <value>Too many links for a collection: the maximum is 200.</value>
   </data>
   <data name="Repo_NoSession" xml:space="preserve">
-    <value>No active session.</value>
-  </data>
-  <data name="Repo_NoSessionShort" xml:space="preserve">
-    <value>No session</value>
-  </data>
-  <data name="Repo_NoToken" xml:space="preserve">
-    <value>No token</value>
+    <value>No one is signed in.</value>
   </data>
   <data name="Repo_SelectAtLeastOne" xml:space="preserve">
     <value>Choose at least one link.</value>
   </data>
   <data name="Repo_ShareLinkNotCreated" xml:space="preserve">
-    <value>The server did not return the created link (check RLS / migration 0005).</value>
+    <value>Could not create the public link.</value>
   </data>
   <data name="Repo_TagNotCreated" xml:space="preserve">
-    <value>The server did not return the created tag (check RLS).</value>
+    <value>Could not create the tag.</value>
   </data>
   <data name="Settings_AboutHeading.Text" xml:space="preserve">
     <value>About</value>
+  </data>
+  <data name="Settings_AboutSummary" xml:space="preserve">
+    <value>Version, updates, privacy and licenses</value>
   </data>
   <data name="Settings_AboutTranslate.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Help translate LinkManager</value>
@@ -1239,44 +1188,53 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_AccountLink.Content" xml:space="preserve">
     <value>Manage account and password on aelbak.dev</value>
   </data>
+  <data name="Settings_AccountSummary" xml:space="preserve">
+    <value>Name, password and signing out</value>
+  </data>
   <data name="Settings_ActionArchive" xml:space="preserve">
     <value>Archive</value>
   </data>
+  <data name="Settings_ActionCheck" xml:space="preserve">
+    <value>Check whether the link works</value>
+  </data>
   <data name="Settings_ActionCopy" xml:space="preserve">
-    <value>Copy URL</value>
+    <value>Copy address</value>
   </data>
   <data name="Settings_ActionEdit" xml:space="preserve">
-    <value>Edit item</value>
+    <value>Edit</value>
   </data>
   <data name="Settings_ActionEmail" xml:space="preserve">
     <value>Send by email</value>
   </data>
   <data name="Settings_ActionHistory" xml:space="preserve">
-    <value>View history</value>
+    <value>History</value>
   </data>
   <data name="Settings_ActionPublink" xml:space="preserve">
     <value>Create public link</value>
   </data>
-  <data name="Settings_ActionsExpander.Header" xml:space="preserve">
-    <value>Visible actions in the context menu</value>
-  </data>
   <data name="Settings_ActionShare" xml:space="preserve">
     <value>Share</value>
   </data>
-  <data name="Settings_ActionTags" xml:space="preserve">
-    <value>Edit tags</value>
+  <data name="Settings_ActionsHeading.Text" xml:space="preserve">
+    <value>Actions in the menu of each link</value>
   </data>
-  <data name="Settings_AdvancedHeading.Text" xml:space="preserve">
-    <value>Advanced</value>
+  <data name="Settings_ActionTags" xml:space="preserve">
+    <value>Tags</value>
   </data>
   <data name="Settings_AppearanceHeading.Text" xml:space="preserve">
     <value>Appearance</value>
   </data>
-  <data name="Settings_BackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Back to the list</value>
+  <data name="Settings_AppearanceSummary" xml:space="preserve">
+    <value>Theme and language</value>
   </data>
-  <data name="Settings_BackButton.Content" xml:space="preserve">
-    <value>Back</value>
+  <data name="Settings_BackButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Back to the links</value>
+  </data>
+  <data name="Settings_BackToAbout.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Back to About</value>
+  </data>
+  <data name="Settings_BackToSettings.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Back to Settings</value>
   </data>
   <data name="Settings_CheckUpdatesButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Check for updates now</value>
@@ -1284,8 +1242,8 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_CheckUpdatesButton.Content" xml:space="preserve">
     <value>Check for updates</value>
   </data>
-  <data name="Settings_DangerExpander.Header" xml:space="preserve">
-    <value>Danger zone</value>
+  <data name="Settings_DangerHeading.Text" xml:space="preserve">
+    <value>Delete the account</value>
   </data>
   <data name="Settings_DangerNote.Text" xml:space="preserve">
     <value>Delete account permanently deletes the account and all its data (links, categories, tags, settings and shared links). This cannot be undone.</value>
@@ -1296,6 +1254,9 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_DeleteAccountButton.Content" xml:space="preserve">
     <value>Delete account</value>
   </data>
+  <data name="Settings_Deleted" xml:space="preserve">
+    <value>The account has been deleted.</value>
+  </data>
   <data name="Settings_DeleteDialogBody" xml:space="preserve">
     <value>The account, links, categories, tags, settings and shared links will be permanently deleted. This cannot be undone.</value>
   </data>
@@ -1305,11 +1266,8 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_DeleteDialogTitle" xml:space="preserve">
     <value>Delete the account?</value>
   </data>
-  <data name="Settings_DeleteError" xml:space="preserve">
-    <value>Error deleting: {0}</value>
-  </data>
   <data name="Settings_DeleteFailed" xml:space="preserve">
-    <value>The account could not be deleted ({0}).</value>
+    <value>Could not delete the account. {0}</value>
   </data>
   <data name="Settings_Deleting" xml:space="preserve">
     <value>Deleting the account…</value>
@@ -1317,8 +1275,11 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_DeviceHeading.Text" xml:space="preserve">
     <value>This computer</value>
   </data>
+  <data name="Settings_DeviceSummary" xml:space="preserve">
+    <value>Tray, start with Windows, notifications and global shortcut</value>
+  </data>
   <data name="Settings_DisplayNameBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
-    <value>The name the LinkManager website greets with. It does not appear in what is shared.</value>
+    <value>The LinkManager website greets with this name. Whoever shared a link also sees it, if it is opened with this account.</value>
   </data>
   <data name="Settings_DisplayNameBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Name</value>
@@ -1329,7 +1290,7 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_HeadingText.Text" xml:space="preserve">
     <value>Settings</value>
   </data>
-  <data name="Settings_HistoryExpander.Header" xml:space="preserve">
+  <data name="Settings_HistoryHeading.Text" xml:space="preserve">
     <value>History</value>
   </data>
   <data name="Settings_HistoryToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
@@ -1347,11 +1308,11 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_HistoryToggle.OnContent" xml:space="preserve">
     <value>On</value>
   </data>
-  <data name="Settings_HotkeyCaptureButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
-    <value>Activate it, then press the new combination: Ctrl, Shift or Alt plus a key.</value>
+  <data name="Settings_HotkeyCancelled" xml:space="preserve">
+    <value>The shortcut has not changed.</value>
   </data>
-  <data name="Settings_HotkeyCaptureButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Change the global shortcut combination</value>
+  <data name="Settings_HotkeyCaptureButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
+    <value>After turning it on, press the new combination: Shift with Ctrl or with Alt, and a letter or a number.</value>
   </data>
   <data name="Settings_HotkeyCapturing" xml:space="preserve">
     <value>Press the combination…</value>
@@ -1359,17 +1320,20 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_HotkeyChange" xml:space="preserve">
     <value>Change shortcut (current: {0})</value>
   </data>
+  <data name="Settings_HotkeyHeading.Text" xml:space="preserve">
+    <value>Global shortcut</value>
+  </data>
   <data name="Settings_HotkeyNeedsModifier" xml:space="preserve">
-    <value>At least Ctrl, Shift or Alt is needed with the key.</value>
+    <value>Shift with Ctrl or with Alt is needed, and a letter or a number.</value>
   </data>
   <data name="Settings_HotkeySet" xml:space="preserve">
-    <value>Shortcut: {0}. Save to apply it.</value>
+    <value>The shortcut is now {0}.</value>
   </data>
   <data name="Settings_HotkeyToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Global keyboard shortcut</value>
+    <value>Shortcut to open the command layer from anywhere</value>
   </data>
   <data name="Settings_HotkeyToggle.Header" xml:space="preserve">
-    <value>Global shortcut to open the window</value>
+    <value>Shortcut to open the command layer from anywhere</value>
   </data>
   <data name="Settings_HotkeyToggle.OffContent" xml:space="preserve">
     <value>Off</value>
@@ -1377,10 +1341,7 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_HotkeyToggle.OnContent" xml:space="preserve">
     <value>On</value>
   </data>
-  <data name="Settings_InvalidSession" xml:space="preserve">
-    <value>Session not valid.</value>
-  </data>
-  <data name="Settings_LanguageExpander.Header" xml:space="preserve">
+  <data name="Settings_LanguageHeading.Text" xml:space="preserve">
     <value>Language</value>
   </data>
   <data name="Settings_LanguageRadios.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
@@ -1393,7 +1354,7 @@ In Settings: Escape goes back to the list.</value>
     <value>The language changes when the app restarts.</value>
   </data>
   <data name="Settings_LanguageRestartButton.Content" xml:space="preserve">
-    <value>Save and restart</value>
+    <value>Restart now</value>
   </data>
   <data name="Settings_LanguageRestartFailed" xml:space="preserve">
     <value>The app could not restart. The language will change the next time it opens.</value>
@@ -1404,14 +1365,20 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_LanguageSystem.Content" xml:space="preserve">
     <value>Windows default</value>
   </data>
+  <data name="Settings_LanguageUnderTranslation" xml:space="preserve">
+    <value>The chosen language will show in full once the loaded translation is removed.</value>
+  </data>
+  <data name="Settings_LicensesHeading.Text" xml:space="preserve">
+    <value>Licenses</value>
+  </data>
+  <data name="Settings_LicensesLink.Content" xml:space="preserve">
+    <value>Licenses</value>
+  </data>
   <data name="Settings_LinksHeading.Text" xml:space="preserve">
     <value>Links</value>
   </data>
-  <data name="Settings_LoadError" xml:space="preserve">
-    <value>Error loading: {0}</value>
-  </data>
-  <data name="Settings_Loading" xml:space="preserve">
-    <value>Loading…</value>
+  <data name="Settings_LinksSummary" xml:space="preserve">
+    <value>Actions, history and privacy when sharing</value>
   </data>
   <data name="Settings_LoadTranslationButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
     <value>To try out a language from the translation portal in the app.</value>
@@ -1431,8 +1398,14 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_MicaToggle.OnContent" xml:space="preserve">
     <value>On</value>
   </data>
+  <data name="Settings_NameSaved" xml:space="preserve">
+    <value>Name saved.</value>
+  </data>
+  <data name="Settings_NoticesBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Notices of the components of the app</value>
+  </data>
   <data name="Settings_NotificationsToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.HelpText" xml:space="preserve">
-    <value>Notifies when updates are downloaded, when the offline queue syncs and when links are saved from the tray.</value>
+    <value>Tells when an update is downloaded, when changes that were waiting are sent, when the session expires and when a link is saved with the global shortcut or from the icons of the app.</value>
   </data>
   <data name="Settings_NotificationsToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Show system notifications</value>
@@ -1446,32 +1419,23 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_NotificationsToggle.OnContent" xml:space="preserve">
     <value>On</value>
   </data>
+  <data name="Settings_NotSaved" xml:space="preserve">
+    <value>Could not save the change. {0}</value>
+  </data>
   <data name="Settings_PrivacyLink.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Open the privacy policy</value>
   </data>
   <data name="Settings_PrivacyLink.Content" xml:space="preserve">
     <value>Privacy policy</value>
   </data>
-  <data name="Settings_ProfileExpander.Header" xml:space="preserve">
-    <value>Profile</value>
-  </data>
   <data name="Settings_RemoveTranslationButton.Content" xml:space="preserve">
     <value>Remove the loaded translation</value>
   </data>
-  <data name="Settings_SaveButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
-    <value>Save all settings</value>
+  <data name="Settings_SaveNameButton.Content" xml:space="preserve">
+    <value>Save name</value>
   </data>
-  <data name="Settings_SaveButton.Content" xml:space="preserve">
-    <value>Save</value>
-  </data>
-  <data name="Settings_Saved" xml:space="preserve">
-    <value>Settings saved.</value>
-  </data>
-  <data name="Settings_SaveError" xml:space="preserve">
-    <value>Error saving: {0}</value>
-  </data>
-  <data name="Settings_Saving" xml:space="preserve">
-    <value>Saving…</value>
+  <data name="Settings_SectionsList.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Sections</value>
   </data>
   <data name="Settings_ShareCategoriesToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Show the category in public links</value>
@@ -1497,11 +1461,17 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_ShareTagsToggle.OnContent" xml:space="preserve">
     <value>On</value>
   </data>
-  <data name="Settings_SharingExpander.Header" xml:space="preserve">
-    <value>Sharing privacy</value>
+  <data name="Settings_SharingHeading.Text" xml:space="preserve">
+    <value>Privacy when sharing</value>
   </data>
   <data name="Settings_SharingNote.Text" xml:space="preserve">
     <value>Whoever opens what is shared sees the title, the address and the notes. The category and the tags only show if they are turned on below.</value>
+  </data>
+  <data name="Settings_ShortcutsLink.Content" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="Settings_SignOutButton.Content" xml:space="preserve">
+    <value>Sign out on this device</value>
   </data>
   <data name="Settings_StartupToggle.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Open when Windows starts</value>
@@ -1515,17 +1485,11 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_StartupToggle.OnContent" xml:space="preserve">
     <value>On</value>
   </data>
-  <data name="Settings_SystemExpander.Header" xml:space="preserve">
-    <value>Window and system</value>
-  </data>
   <data name="Settings_ThemeDark.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Dark theme</value>
   </data>
   <data name="Settings_ThemeDark.Content" xml:space="preserve">
     <value>Dark</value>
-  </data>
-  <data name="Settings_ThemeExpander.Header" xml:space="preserve">
-    <value>Theme</value>
   </data>
   <data name="Settings_ThemeLight.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Light theme</value>
@@ -1614,11 +1578,8 @@ In Settings: Escape goes back to the list.</value>
   <data name="Settings_UpdateRestart" xml:space="preserve">
     <value>Restart and update</value>
   </data>
-  <data name="Settings_UpdatesExpander.Header" xml:space="preserve">
-    <value>Updates</value>
-  </data>
   <data name="Settings_UpdatesNote.Text" xml:space="preserve">
-    <value>LinkManager updates itself in the background. Updates can also be checked now.</value>
+    <value>LinkManager looks for updates when it opens and downloads them. It can also check now.</value>
   </data>
   <data name="Settings_UpdateUpToDate" xml:space="preserve">
     <value>The latest version is already installed.</value>
@@ -1629,8 +1590,11 @@ In Settings: Escape goes back to the list.</value>
   <data name="ShareCollection_CopyButton.Content" xml:space="preserve">
     <value>Copy URL</value>
   </data>
-  <data name="ShareCollection_Count" xml:space="preserve">
-    <value>It will include {0} links.</value>
+  <data name="ShareCollection_CountMany" xml:space="preserve">
+    <value>It will have {0} links.</value>
+  </data>
+  <data name="ShareCollection_CountOne" xml:space="preserve">
+    <value>It will have 1 link.</value>
   </data>
   <data name="ShareCollection_Created" xml:space="preserve">
     <value>Collection created. Copy or open the URL.</value>
@@ -1649,6 +1613,15 @@ In Settings: Escape goes back to the list.</value>
   </data>
   <data name="ShareCollection_ExpiresCombo.Header" xml:space="preserve">
     <value>Expiration</value>
+  </data>
+  <data name="ShareCollection_ItemGone" xml:space="preserve">
+    <value>One of those links no longer exists. Reload the list and try again.</value>
+  </data>
+  <data name="ShareCollection_LeftOutMany" xml:space="preserve">
+    <value>{0} stay out, as they have not reached the server yet.</value>
+  </data>
+  <data name="ShareCollection_LeftOutOne" xml:space="preserve">
+    <value>1 stays out, as it has not reached the server yet.</value>
   </data>
   <data name="ShareCollection_NameBox.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Collection name</value>
@@ -1688,6 +1661,9 @@ In Settings: Escape goes back to the list.</value>
   </data>
   <data name="Shared_Count_Many" xml:space="preserve">
     <value>{0} shared.</value>
+  </data>
+  <data name="Shared_Count_None" xml:space="preserve">
+    <value>Nothing is shared.</value>
   </data>
   <data name="Shared_Count_One" xml:space="preserve">
     <value>1 shared.</value>
@@ -1729,7 +1705,10 @@ In Settings: Escape goes back to the list.</value>
     <value>Revoked.</value>
   </data>
   <data name="Shared_Subtitle" xml:space="preserve">
-    <value>{0} views · {1}</value>
+    <value>Views: {0}, {1}</value>
+  </data>
+  <data name="Shared_SubtitleArchived" xml:space="preserve">
+    <value>Archived: its address does not work until it is restored. Views: {0}, {1}</value>
   </data>
   <data name="ShareLink_CopyButton.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
     <value>Copy URL to the clipboard</value>
@@ -1764,14 +1743,69 @@ In Settings: Escape goes back to the list.</value>
   <data name="ShareLink_ResultBox.Header" xml:space="preserve">
     <value>Generated URL</value>
   </data>
+  <data name="Shortcuts_Dialog.CloseButtonText" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Shortcuts_Dialog.Title" xml:space="preserve">
+    <value>Keyboard shortcuts</value>
+  </data>
+  <data name="Shortcuts_GlobalRows" xml:space="preserve">
+    <value>{0}, anywhere in Windows: open the command layer
+G, in the layer: show LinkManager
+F, in the layer: show LinkManager and search
+L, in the layer: save the address in the browser
+R, in the layer: save the path chosen in Explorer
+A, in the layer: open what is in the clipboard
+P, in the layer: save what is in the clipboard
+H, in the layer: these shortcuts</value>
+  </data>
+  <data name="Shortcuts_List.[using:Microsoft.UI.Xaml.Automation]AutomationProperties.Name" xml:space="preserve">
+    <value>Shortcuts</value>
+  </data>
+  <data name="Shortcuts_Rows" xml:space="preserve">
+    <value>Alt+L: go to the list of links, from anywhere in the app
+Ctrl+F: go to the search box
+Ctrl+L: open the filters
+Ctrl+N: add a link
+F5: reload
+Ctrl+Z: undo the last delete or archive
+F1: these shortcuts
+Enter, in the list: open the link
+Ctrl+C, in the list: copy the address
+Ctrl+E, in the list: edit
+Del, in the list: delete
+A letter or a number, in the list: go to the next title that starts with it
+Shift and the arrows, in the list: select several links in a row
+Ctrl and the space bar, in the list: add a link to the selection or take it out
+Shift+F10, in the list: more actions on the link
+Escape or Alt+Left arrow, in Settings: go back</value>
+  </data>
+  <data name="SignOut_Cancelled" xml:space="preserve">
+    <value>Still signed in.</value>
+  </data>
+  <data name="SignOut_PendingConfirm" xml:space="preserve">
+    <value>Sign out and lose them</value>
+  </data>
+  <data name="SignOut_PendingMany" xml:space="preserve">
+    <value>{0} changes have not reached the server and will be lost when signing out.</value>
+  </data>
+  <data name="SignOut_PendingOne" xml:space="preserve">
+    <value>1 change has not reached the server and will be lost when signing out.</value>
+  </data>
+  <data name="SignOut_PendingTitle" xml:space="preserve">
+    <value>There are changes not sent</value>
+  </data>
+  <data name="SignOut_Working" xml:space="preserve">
+    <value>Signing out…</value>
+  </data>
   <data name="Startup_ApplyingUpdate" xml:space="preserve">
     <value>Applying update…</value>
   </data>
   <data name="Startup_ApplyUpdateFailed" xml:space="preserve">
     <value>The update could not be applied. Try again from Settings.</value>
   </data>
-  <data name="Startup_CacheUnreadable" xml:space="preserve">
-    <value>The cache could not be read: {0}</value>
+  <data name="Startup_CacheLost" xml:space="preserve">
+    <value>The data kept on this computer were damaged and are being downloaded again from the account. Any changes not sent yet have been lost.</value>
   </data>
   <data name="Startup_ForcedUpdateBody" xml:space="preserve">
     <value>{0}
@@ -1790,20 +1824,20 @@ The update could not be downloaded automatically. Check the connection and resta
   <data name="Startup_ForcedUpdateTitle" xml:space="preserve">
     <value>Update required</value>
   </data>
-  <data name="Startup_ItemCountWithUser" xml:space="preserve">
-    <value>{0} items · {1}</value>
+  <data name="Startup_ItemCountWithUserMany" xml:space="preserve">
+    <value>{0} links, {1}</value>
+  </data>
+  <data name="Startup_ItemCountWithUserOne" xml:space="preserve">
+    <value>1 link, {0}</value>
   </data>
   <data name="Startup_Loading" xml:space="preserve">
     <value>Loading…</value>
   </data>
   <data name="Startup_OfflineShowingCache" xml:space="preserve">
-    <value>No connection: {0}. Showing the last data saved on this computer.</value>
+    <value>There is no connection to the server. The links saved on this device are shown.</value>
   </data>
   <data name="Startup_SessionExpired" xml:space="preserve">
     <value>The session has expired. Sign in again.</value>
-  </data>
-  <data name="Startup_SessionExpiredReconnecting" xml:space="preserve">
-    <value>Session expired. Reconnecting…</value>
   </data>
   <data name="Startup_UpdateAvailableBody" xml:space="preserve">
     <value>Version {0} has been downloaded. Restart now to apply it?</value>
@@ -1820,23 +1854,41 @@ The update could not be downloaded automatically. Check the connection and resta
   <data name="Startup_UpdatePending" xml:space="preserve">
     <value>Update pending. The app will update when the connection is back.</value>
   </data>
-  <data name="State_DroppedMany" xml:space="preserve">
-    <value>{0} pending changes were rejected by the server and discarded.</value>
+  <data name="State_GoneMany" xml:space="preserve">
+    <value>{0} changes that were waiting were to links deleted on another device.</value>
   </data>
-  <data name="State_DroppedOne" xml:space="preserve">
-    <value>1 pending change was rejected by the server and discarded.</value>
+  <data name="State_GoneOne" xml:space="preserve">
+    <value>1 change that was waiting was to a link deleted on another device.</value>
   </data>
-  <data name="State_DroppedTitle" xml:space="preserve">
-    <value>Pending changes discarded</value>
+  <data name="State_GoneTitle" xml:space="preserve">
+    <value>Links that no longer exist</value>
+  </data>
+  <data name="State_RefusedMany" xml:space="preserve">
+    <value>The server does not accept {0} changes. They are kept on this device.</value>
+  </data>
+  <data name="State_RefusedOne" xml:space="preserve">
+    <value>The server does not accept 1 change. It is kept on this device.</value>
+  </data>
+  <data name="State_RefusedTitle" xml:space="preserve">
+    <value>Changes not sent</value>
+  </data>
+  <data name="State_Renamed" xml:space="preserve">
+    <value>There was already a link with that title, so it was saved as “{0}”.</value>
+  </data>
+  <data name="State_RenamedTitle" xml:space="preserve">
+    <value>Link saved with another title</value>
   </data>
   <data name="State_SyncedMany" xml:space="preserve">
-    <value>{0} pending changes were applied.</value>
+    <value>{0} changes that were waiting have been sent.</value>
   </data>
   <data name="State_SyncedOne" xml:space="preserve">
-    <value>1 pending change was applied.</value>
+    <value>1 change that was waiting has been sent.</value>
   </data>
   <data name="State_SyncedTitle" xml:space="preserve">
-    <value>Queue synced</value>
+    <value>Changes sent</value>
+  </data>
+  <data name="translator_credits" xml:space="preserve">
+    <value></value>
   </data>
   <data name="Tray_AddLink.Text" xml:space="preserve">
     <value>Add link…</value>
@@ -1870,8 +1922,5 @@ The update could not be downloaded automatically. Check the connection and resta
   </data>
   <data name="Window_Title" xml:space="preserve">
     <value>LinkManager</value>
-  </data>
-  <data name="translator_credits" xml:space="preserve">
-    <value></value>
   </data>
 </root>

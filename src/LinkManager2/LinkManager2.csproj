@@ -62,19 +62,19 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
-    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
-    <PackageReference Include="Microsoft.WindowsAppSDK" Version="$(WinAppSdkVersion)" />
-    <PackageReference Include="@(UnusedWinAppSdkComponent->'Microsoft.WindowsAppSDK.%(Identity)')" Version="$(WinAppSdkVersion)" Publish="false" />
-    <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Version="2.5.96" Publish="false" />
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.8.0">
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="@(UnusedWinAppSdkComponent->'Microsoft.WindowsAppSDK.%(Identity)')" Publish="false" />
+    <PackageReference Include="Microsoft.Windows.AI.MachineLearning" Publish="false" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools.WinApp">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Supabase" Version="8.11.0" />
-    <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
-    <PackageReference Include="Velopack" Version="1.2.161" />
+    <PackageReference Include="Supabase" />
+    <PackageReference Include="H.NotifyIcon.WinUI" />
+    <PackageReference Include="Velopack" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(DisableHasPackageAndPublishMenuAddedByProject)'!='true' and '$(EnableMsixTooling)'=='true'">

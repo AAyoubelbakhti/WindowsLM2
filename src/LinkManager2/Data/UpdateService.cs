@@ -8,7 +8,6 @@ namespace LinkManager2.Data;
 public enum UpdateStatus
 {
     UpToDate,
-    Available,
     Downloaded,
     NotInstalled,
     Failed,
@@ -23,7 +22,17 @@ public static class UpdateService
     private static UpdateManager? _pendingManager;
     private static UpdateInfo? _pendingInfo;
 
-    public static async Task<(UpdateStatus Status, string? Version)> CheckAndDownloadAsync()
+    private static Task<(UpdateStatus Status, string? Version)>? _checking;
+
+    /// <summary>Looks for an update and downloads it. Only one can be downloaded at a time, so whoever asks meanwhile is told how that one ends.</summary>
+    public static Task<(UpdateStatus Status, string? Version)> CheckAndDownloadAsync()
+    {
+        if (_checking is not { IsCompleted: false })
+            _checking = DownloadLatestAsync();
+        return _checking;
+    }
+
+    private static async Task<(UpdateStatus Status, string? Version)> DownloadLatestAsync()
     {
         try
         {
@@ -69,21 +78,6 @@ public static class UpdateService
         {
             Diagnostics.Log("update apply", ex);
             return false;
-        }
-    }
-
-    public static bool IsInstalled
-    {
-        get
-        {
-            try
-            {
-                return Manager().IsInstalled;
-            }
-            catch
-            {
-                return false;
-            }
         }
     }
 }

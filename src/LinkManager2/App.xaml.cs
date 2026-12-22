@@ -9,10 +9,13 @@ public partial class App : Application
 {
     public MainWindow? Window { get; private set; }
 
-    public const int Build = 30;
+    /// <summary>The window, which every page and dialog is in.</summary>
+    public static MainWindow MainWindow => ((App)Current).Window!;
+
+    public const int Build = 31;
 
     /// <summary>Semantic app version reported to the backend (devices.app_version); keep in sync with Build and Velopack packVersion.</summary>
-    public const string Version = "1.10.2";
+    public const string Version = "1.11.0";
 
     public static AppState State { get; private set; } = null!;
 
@@ -129,11 +132,12 @@ public partial class App : Application
         {
             SupabaseClientHolder.Init(url, key);
             State = AppState.Create();
+            State.SessionEnded += () => _current?.Window?.DispatcherQueue.TryEnqueue(() => AccountExit.LeaveIfSignedOut());
             SupabaseReady = true;
         }
         catch (Exception ex)
         {
-            BootstrapError = Strings.Format("App_SupabaseInitFailed", ex.Message);
+            BootstrapError = Strings.Format("App_SupabaseInitFailed", Failure.DescribeLocal(ex));
         }
     }
 }

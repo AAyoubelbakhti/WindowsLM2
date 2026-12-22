@@ -5,12 +5,13 @@ using WinRT.Interop;
 
 namespace LinkManager2;
 
+/// <summary>A shortcut Windows gives the app from anywhere, while this lives.</summary>
 internal sealed class GlobalHotkey : IDisposable
 {
     private const int WM_HOTKEY = 0x0312;
-    private const uint MOD_CONTROL = 0x0002;
-    private const uint MOD_SHIFT = 0x0004;
-    private const uint MOD_ALT = 0x0001;
+    public const uint Control = 0x0002;
+    public const uint Shift = 0x0004;
+    public const uint Alt = 0x0001;
     private const uint MOD_WIN = 0x0008;
     private const uint MOD_NOREPEAT = 0x4000;
     private const int HotkeyId = 0x4C4D;
@@ -35,11 +36,11 @@ internal sealed class GlobalHotkey : IDisposable
     public static string Describe(uint modifiers, uint virtualKey)
     {
         var parts = new System.Collections.Generic.List<string>();
-        if ((modifiers & MOD_CONTROL) != 0)
+        if ((modifiers & Control) != 0)
             parts.Add(Strings.Get("Hotkey_Ctrl"));
-        if ((modifiers & MOD_SHIFT) != 0)
+        if ((modifiers & Shift) != 0)
             parts.Add(Strings.Get("Hotkey_Shift"));
-        if ((modifiers & MOD_ALT) != 0)
+        if ((modifiers & Alt) != 0)
             parts.Add(Strings.Get("Hotkey_Alt"));
         if ((modifiers & MOD_WIN) != 0)
             parts.Add(Strings.Get("Hotkey_Win"));

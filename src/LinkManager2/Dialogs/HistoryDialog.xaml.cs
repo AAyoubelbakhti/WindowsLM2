@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LinkManager2.Dialogs;
 
+/// <summary>The changes a link has had, the latest first.</summary>
 public sealed partial class HistoryDialog : ContentDialog
 {
     private static readonly Dictionary<string, string> _labels = new()
@@ -36,5 +37,8 @@ public sealed partial class HistoryDialog : ContentDialog
         EntriesList.ItemsSource = rows;
     }
 
-    public sealed record EntryRow(string Label, string When);
+    public sealed record EntryRow(string Label, string When)
+    {
+        public override string ToString() => When.Length == 0 ? Label : $"{Label}, {When}";
+    }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using Microsoft.Win32;
 
 namespace LinkManager2.Data;
@@ -22,22 +21,13 @@ public static class StartupManager
         }
     }
 
+    /// <summary>Has Windows start the app in the tray, or no longer; a failure is the caller's to tell.</summary>
     public static void SetEnabled(bool enabled)
     {
-        try
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (key is null) return;
-            if (enabled)
-            {
-                var exe = Process.GetCurrentProcess().MainModule?.FileName;
-                if (!string.IsNullOrEmpty(exe)) key.SetValue(ValueName, $"\"{exe}\" {Startup.TrayArg}");
-            }
-            else
-            {
-                if (key.GetValue(ValueName) is not null) key.DeleteValue(ValueName, false);
-            }
-        }
-        catch (Exception ex) { Diagnostics.Log("startup toggle", ex); }
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        if (enabled)
+            key.SetValue(ValueName, $"\"{Environment.ProcessPath}\" {Startup.TrayArg}");
+        else
+            key.DeleteValue(ValueName, throwOnMissingValue: false);
     }
 }

@@ -9,178 +9,196 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LinkManager2.Dialogs;
 
+/// <summary>Adds a link or edits one. It saves before it closes, so what was written is never lost to a failure.</summary>
 public sealed partial class AddEditDialog : ContentDialog
 {
-    public string ItemTitle => TitleBox.Text.Trim();
-    public string ItemValue => ValueBox.Text.Trim();
-    public string ItemDescription => DescriptionBox.Text.Trim();
-    public string? ItemCategoryId => (CategoryCombo.SelectedItem as CategoryOption)?.Id;
+    private readonly Item? _initial;
+    private readonly ObservableCollection<TagEntry> _tags = [];
+    private readonly Creations _creations;
+    private string? _acceptedDuplicate;
+    private Lookup? _lookup;
 
-    public IReadOnlyList<string> SelectedTagIds =>
-        TagsList.SelectedItems.OfType<TagEntry>().Select(t => t.Id).ToList();
+    /// <summary>What was saved, once it closes with the primary button.</summary>
+    internal LinkEditor.Saved? Saved { get; private set; }
 
-    private readonly ItemsRepository? _repo;
-    private readonly ObservableCollection<TagEntry> _tagEntries = new();
-
-    public AddEditDialog(
-        IReadOnlyList<Category> categories,
-        Item? initial,
-        string? prefillTitle = null,
-        string? prefillValue = null,
-        IReadOnlyList<Tag>? allTags = null,
-        ItemsRepository? repo = null,
-        bool showQuickCreate = false
-    )
+    public AddEditDialog(Item? initial, string title, string value)
     {
         InitializeComponent();
+        _creations = new Creations(StatusBar);
+        _initial = initial;
         Title = Strings.Get(initial is null ? "AddEdit_TitleAdd" : "AddEdit_TitleEdit");
-        _repo = repo;
-
-        TitleBox.Text = initial?.Title ?? prefillTitle ?? string.Empty;
-        ValueBox.Text = initial?.Value ?? prefillValue ?? string.Empty;
+        TitleBox.Text = title;
+        ValueBox.Text = value;
         DescriptionBox.Text = initial?.Description ?? string.Empty;
 
         CategoryCombo.Items.Add(new CategoryOption(null, Strings.Get("AddEdit_NoCategory")));
-        foreach (var c in categories)
-            CategoryCombo.Items.Add(new CategoryOption(c.Id, c.Name));
-        CategoryCombo.SelectedIndex = initial?.CategoryId is null
-            ? 0
-            : Math.Max(
-                0,
-                CategoryCombo
-                    .Items.Cast<CategoryOption>()
-                    .ToList()
-                    .FindIndex(o => o.Id == initial.CategoryId)
-            );
+        foreach (var category in App.State.Categories)
+            CategoryCombo.Items.Add(new CategoryOption(category.Id, category.Name));
+        CategoryCombo.SelectedItem =
+            CategoryCombo.Items.Cast<CategoryOption>().FirstOrDefault(o => o.Id == initial?.CategoryId)
+            ?? CategoryCombo.Items[0];
 
-        if (showQuickCreate && _repo is not null)
-        {
-            QuickCreatePanel.Visibility = Visibility.Visible;
-            TagsList.ItemsSource = _tagEntries;
-            foreach (var t in allTags ?? Array.Empty<Tag>())
-                _tagEntries.Add(new TagEntry(t.Id, t.Name));
-        }
+        QuickCreatePanel.Visibility = initial is null ? Visibility.Visible : Visibility.Collapsed;
+        TagsList.ItemsSource = _tags;
+        foreach (var tag in App.State.Tags)
+            _tags.Add(new TagEntry(tag.Id, tag.Name));
 
+        NewCategoryBox.OnEnter(async () => await _creations.Add(NewCategoryBox, CreateCategoryAsync));
+        NewTagBox.OnEnter(async () => await _creations.Add(NewTagBox, CreateTagAsync));
         Loaded += (_, _) => TitleBox.Focus(FocusState.Programmatic);
     }
 
-    private async void OnCreateCategory(object sender, RoutedEventArgs e)
+    private async void OnCreateCategory(object sender, RoutedEventArgs e) => await _creations.Add(NewCategoryBox, CreateCategoryAsync);
+
+    private async Task<bool> CreateCategoryAsync(string name)
     {
-        if (_repo is null)
-            return;
-        var name = NewCategoryBox.Text.Trim();
-        if (name.Length == 0)
-            return;
         try
         {
-            var created = await _repo.AddCategoryAsync(name);
-            var opt = new CategoryOption(created.Id, created.Name);
-            CategoryCombo.Items.Add(opt);
-            CategoryCombo.SelectedItem = opt;
-            NewCategoryBox.Text = string.Empty;
-            ErrorBar.IsOpen = false;
+            var created = await App.State.AddCategoryAsync(name);
+            var option = new CategoryOption(created.Id, created.Name);
+            CategoryCombo.Items.Add(option);
+            CategoryCombo.SelectedItem = option;
+            StatusBar.Tell(InfoBarSeverity.Success, Strings.Format("AddEdit_CategoryCreated", name));
+            return true;
         }
         catch (Exception ex)
         {
-            ShowError(Strings.Format("AddEdit_CategoryCreateFailed", ex.Message));
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex, "Error_CategoryTaken"));
+            return false;
         }
     }
 
-    private async void OnCreateTag(object sender, RoutedEventArgs e)
+    private async void OnCreateTag(object sender, RoutedEventArgs e) => await _creations.Add(NewTagBox, CreateTagAsync);
+
+    private async Task<bool> CreateTagAsync(string name)
     {
-        if (_repo is null)
-            return;
-        var name = NewTagBox.Text.Trim();
-        if (name.Length == 0)
-            return;
         try
         {
-            var created = await _repo.AddTagAsync(name);
+            var created = await App.State.AddTagAsync(name);
             var entry = new TagEntry(created.Id, created.Name);
-            _tagEntries.Add(entry);
+            _tags.Add(entry);
             TagsList.SelectedItems.Add(entry);
-            NewTagBox.Text = string.Empty;
-            ErrorBar.IsOpen = false;
+            StatusBar.Tell(InfoBarSeverity.Success, Strings.Format("AddEdit_TagCreated", name));
+            return true;
         }
         catch (Exception ex)
         {
-            ShowError(Strings.Format("AddEdit_TagCreateFailed", ex.Message));
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex, "Error_TagTaken"));
+            return false;
         }
     }
 
     private async void OnSaveClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
         args.Cancel = true;
-        var def = args.GetDeferral();
+        var deferral = args.GetDeferral();
         try
         {
-            var (ok, _) = Validation.DetectType(ItemValue);
-            if (!ok)
-            {
-                ShowError(Strings.Get("AddEdit_InvalidValue"));
-                ValueBox.Focus(FocusState.Programmatic);
+            _creations.AddWritten(NewCategoryBox, CreateCategoryAsync);
+            _creations.AddWritten(NewTagBox, CreateTagAsync);
+            if (!await _creations.SettleAsync() || await ReadFieldsAsync() is not { } fields)
                 return;
-            }
-
-            if (string.IsNullOrWhiteSpace(ItemTitle))
-            {
-                ShowError(Strings.Get("AddEdit_SearchingTitle"));
-                await TryAutofillTitleAsync();
-                if (string.IsNullOrWhiteSpace(ItemTitle))
-                {
-                    ShowError(Strings.Get("AddEdit_TitleRequired"));
-                    TitleBox.Focus(FocusState.Programmatic);
-                    return;
-                }
-                ShowError(Strings.Get("AddEdit_TitleSuggested"));
-                TitleBox.Focus(FocusState.Programmatic);
-                TitleBox.SelectAll();
-                return;
-            }
-
+            StatusBar.Tell(InfoBarSeverity.Informational, Strings.Get("AddEdit_Saving"));
+            Saved = await SaveAsync(fields);
             args.Cancel = false;
-        }
-        finally
-        {
-            def.Complete();
-        }
-    }
-
-    private async void OnValueLostFocus(object sender, RoutedEventArgs e) =>
-        await TryAutofillTitleAsync();
-
-    private async Task TryAutofillTitleAsync()
-    {
-        if (!string.IsNullOrWhiteSpace(TitleBox.Text))
-            return;
-        var url = ValueBox.Text.Trim();
-        if (
-            !url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            && !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
-        )
-            return;
-        try
-        {
-            var meta = await MetadataFetcher.FetchAsync(url);
-            if (!string.IsNullOrWhiteSpace(meta?.Title) && string.IsNullOrWhiteSpace(TitleBox.Text))
-                TitleBox.Text = meta!.Title;
         }
         catch (Exception ex)
         {
-            Diagnostics.Log("autofill title", ex);
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex));
+            if (SyncErrors.Of(ex) == SyncProblem.DuplicateTitle)
+                TitleBox.Focus(FocusState.Programmatic);
+        }
+        finally
+        {
+            deferral.Complete();
         }
     }
 
-    private void ShowError(string msg)
+    private async Task<LinkEditor.Saved> SaveAsync(ItemFields fields)
     {
-        ErrorBar.Title = msg;
-        ErrorBar.IsOpen = true;
+        if (_initial is not null)
+        {
+            var edited = await App.State.UpdateItemAsync(_initial.Id, fields);
+            return new LinkEditor.Saved(
+                _initial.Id,
+                Strings.Format(edited == WriteOutcome.Done ? "Actions_Updated" : "Actions_UpdateQueued", fields.Title),
+                edited
+            );
+        }
+        var tagIds = TagsList.SelectedItems.Cast<TagEntry>().Select(t => t.Id).ToList();
+        var (item, added) = await App.State.AddItemAsync(fields, tagIds);
+        return new LinkEditor.Saved(
+            item.Id,
+            Strings.Format(added == WriteOutcome.Done ? "Actions_Added" : "Actions_AddQueued", fields.Title),
+            added
+        );
     }
+
+    /// <summary>What is written, once it can be saved; otherwise null, having said what is missing and gone to it.</summary>
+    private async Task<ItemFields?> ReadFieldsAsync()
+    {
+        if (Validation.Parse(ValueBox.Text) is not { } target)
+        {
+            Ask(ValueBox, "AddEdit_InvalidValue");
+            return null;
+        }
+        if (string.IsNullOrWhiteSpace(TitleBox.Text))
+        {
+            StatusBar.Tell(InfoBarSeverity.Informational, Strings.Get("AddEdit_SearchingTitle"));
+            await SuggestTitleAsync();
+            Ask(
+                TitleBox,
+                string.IsNullOrWhiteSpace(TitleBox.Text) ? "AddEdit_TitleRequired" : "AddEdit_TitleSuggested"
+            );
+            TitleBox.SelectAll();
+            return null;
+        }
+        if (_initial is null && DuplicateOf(target.Value) is { } existing && _acceptedDuplicate != target.Value)
+        {
+            _acceptedDuplicate = target.Value;
+            StatusBar.Tell(InfoBarSeverity.Warning, Strings.Format("AddEdit_Duplicate", existing.Title));
+            return null;
+        }
+        var category = (CategoryCombo.SelectedItem as CategoryOption)?.Id;
+        return new ItemFields(TitleBox.Text, target.Value, target.Type, category, DescriptionBox.Text);
+    }
+
+    private static Item? DuplicateOf(string value) =>
+        App.State.Items.FirstOrDefault(i => i.Value.Equals(value, StringComparison.OrdinalIgnoreCase));
+
+    private void Ask(TextBox box, string key)
+    {
+        StatusBar.Tell(InfoBarSeverity.Warning, Strings.Get(key));
+        box.Focus(FocusState.Programmatic);
+    }
+
+    private async void OnValueLostFocus(object sender, RoutedEventArgs e)
+    {
+        if (await SuggestTitleAsync())
+            StatusBar.Tell(InfoBarSeverity.Informational, Strings.Format("AddEdit_TitleFound", TitleBox.Text));
+    }
+
+    /// <summary>Fills an empty title with that of the page, if the server can read it, and returns whether it did. Each address is looked up once, though leaving its box and saving both ask for it.</summary>
+    private async Task<bool> SuggestTitleAsync()
+    {
+        if (
+            !string.IsNullOrWhiteSpace(TitleBox.Text)
+            || Validation.Parse(ValueBox.Text) is not { Type: ItemTypes.Url } target
+        )
+            return false;
+        if (_lookup?.Address != target.Value)
+            _lookup = new Lookup(target.Value, MetadataFetcher.FetchAsync(target.Value));
+        var metadata = await _lookup.Metadata;
+        if (string.IsNullOrWhiteSpace(metadata?.Title) || !string.IsNullOrWhiteSpace(TitleBox.Text))
+            return false;
+        TitleBox.Text = metadata.Title;
+        return true;
+    }
+
+    private sealed record Lookup(string Address, Task<MetadataResult?> Metadata);
 
     private sealed record CategoryOption(string? Id, string Name)
     {
         public override string ToString() => Name;
     }
-
-    public sealed record TagEntry(string Id, string Name);
 }

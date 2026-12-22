@@ -10,18 +10,20 @@
     local:Text.Uid="ShareCollection_Dialog"
     DefaultButton="Primary"
     PrimaryButtonClick="OnGenerateClick">
-    <StackPanel Spacing="12" Width="460">
-        <TextBlock x:Name="CountLabel" Opacity="0.75" TextWrapping="Wrap" />
-        <TextBox x:Name="NameBox" local:Text.Uid="ShareCollection_NameBox" />
-        <ComboBox x:Name="ExpiresCombo" local:Text.Uid="ShareCollection_ExpiresCombo" HorizontalAlignment="Stretch" />
-        <TextBox x:Name="ResultBox"
-                 local:Text.Uid="ShareCollection_ResultBox"
-                 IsReadOnly="True"
-                 FontFamily="{StaticResource AppMonoFont}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="CopyButton" local:Text.Uid="ShareCollection_CopyButton" IsEnabled="False" Click="OnCopyClick" />
-            <Button x:Name="OpenButton" local:Text.Uid="ShareCollection_OpenButton" IsEnabled="False" Click="OnOpenClick" />
+    <ScrollViewer>
+        <StackPanel Spacing="12" Width="460">
+            <TextBlock x:Name="CountLabel" Style="{StaticResource SecondaryTextStyle}" />
+            <TextBox x:Name="NameBox" local:Text.Uid="ShareCollection_NameBox" />
+            <ComboBox x:Name="ExpiresCombo" local:Text.Uid="ShareCollection_ExpiresCombo" HorizontalAlignment="Stretch" />
+            <TextBox x:Name="ResultBox"
+                     local:Text.Uid="ShareCollection_ResultBox"
+                     IsReadOnly="True"
+                     FontFamily="{StaticResource AppMonoFont}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="CopyButton" local:Text.Uid="ShareCollection_CopyButton" IsEnabled="False" Click="OnCopyClick" />
+                <Button x:Name="OpenButton" local:Text.Uid="ShareCollection_OpenButton" IsEnabled="False" Click="OnOpenClick" />
+            </StackPanel>
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
         </StackPanel>
-        <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
-    </StackPanel>
+    </ScrollViewer>
 </ContentDialog>

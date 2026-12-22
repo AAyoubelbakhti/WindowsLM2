@@ -7,38 +7,44 @@ using Supabase.Realtime.PostgresChanges;
 namespace LinkManager2.Data;
 
 /// <summary>
-/// Subscribes to realtime changes on the items table and invokes a callback per change.
-/// Rebindable across sign-out/sign-in: StopAsync() tears down the current channel so a fresh
-/// StartAsync after a new login re-subscribes against the new session instead of no-opping.
+/// Follows the changes other devices make to the items. StopAsync() tears down the current channel so a fresh
+/// StartAsync after a new login re-subscribes against the new session.
 /// The client runs with AutoConnectRealtime=false, so the socket is connected here, after
 /// authentication, rather than eagerly at bootstrap.
 /// </summary>
 internal static class RealtimeSync
 {
-    private static RealtimeChannel? _channel;
     private static readonly SemaphoreSlim _gate = new(1, 1);
+    private static RealtimeChannel? _channel;
+    private static Action<string?>? _changed;
+    private static bool _watchesSocket;
 
     /// <summary>
-    /// Idempotent: concurrent or repeated calls never open a second channel. The gate serializes
-    /// the connect+subscribe so a slow first call can't race a second into a duplicate subscription;
-    /// if subscribing throws, the partial channel is torn down so a later call can retry cleanly.
-    /// The callback receives the id of the row a delete removed, or null for any other change.
+    /// Calls <paramref name="changed"/> from now on with the id of each row deleted, and with null after any other
+    /// change or once the connection is back, as what changed meanwhile is not told. Repeated calls never open a
+    /// second channel; if subscribing fails, the partial channel is torn down so a later call can try again.
     /// </summary>
-    public static async Task StartAsync(Func<string?, Task> onChange)
+    public static async Task StartAsync(Action<string?> changed)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
+            _changed = changed;
             if (_channel is not null)
                 return;
-
+            var realtime = SupabaseClientHolder.Client.Realtime;
+            if (!_watchesSocket)
+            {
+                realtime.AddStateChangedHandler(OnSocketState);
+                _watchesSocket = true;
+            }
             RealtimeChannel? channel = null;
             try
             {
-                await SupabaseClientHolder.Client.Realtime.ConnectAsync().ConfigureAwait(false);
-                channel = SupabaseClientHolder.Client.Realtime.Channel("items");
+                await realtime.ConnectAsync().ConfigureAwait(false);
+                channel = realtime.Channel("items");
                 channel.OnPostgresChange(
-                    (_, change) => onChange(DeletedItemId(change)),
+                    (_, change) => _changed?.Invoke(DeletedItemId(change)),
                     PostgresChangesOptions.ListenType.All,
                     new PostgresChangesFilter { Table = "items" }
                 );
@@ -48,24 +54,19 @@ internal static class RealtimeSync
             catch (Exception ex)
             {
                 Diagnostics.Log("realtime start", ex);
-                if (channel is not null)
-                {
-                    try
-                    {
-                        channel.Unsubscribe();
-                    }
-                    catch (Exception cleanupEx)
-                    {
-                        Diagnostics.Log("realtime start cleanup", cleanupEx);
-                    }
-                }
-                _channel = null;
+                Unsubscribe(channel);
             }
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    private static void OnSocketState(object sender, Constants.SocketState state)
+    {
+        if (state == Constants.SocketState.Reconnect)
+            _changed?.Invoke(null);
     }
 
     /// <summary>
@@ -83,22 +84,25 @@ internal static class RealtimeSync
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            var channel = _channel;
+            _changed = null;
+            Unsubscribe(_channel);
             _channel = null;
-            if (channel is null)
-                return;
-            try
-            {
-                channel.Unsubscribe();
-            }
-            catch (Exception ex)
-            {
-                Diagnostics.Log("realtime unsubscribe", ex);
-            }
         }
         finally
         {
             _gate.Release();
+        }
+    }
+
+    private static void Unsubscribe(RealtimeChannel? channel)
+    {
+        try
+        {
+            channel?.Unsubscribe();
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("realtime unsubscribe", ex);
         }
     }
 }

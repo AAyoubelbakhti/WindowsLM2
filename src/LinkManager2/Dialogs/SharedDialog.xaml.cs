@@ -1,33 +1,30 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using LinkManager2.Data;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Windows.ApplicationModel.DataTransfer;
 
 namespace LinkManager2.Dialogs;
 
-/// <summary>
-/// Lists the user's public share links and collections with their view counts and
-/// expiry, and lets them copy the public URL or revoke each one, without leaving the app.
-/// </summary>
+/// <summary>What is shared in public, with its address to copy and the way to stop sharing it.</summary>
 public sealed partial class SharedDialog : ContentDialog
 {
     private const string WebBase = "https://lm.aelbak.dev";
 
-    private readonly ItemsRepository _repo;
     private readonly IReadOnlyDictionary<string, string> _itemTitles;
-    private readonly ObservableCollection<ShareEntry> _entries = new();
+    private readonly ObservableCollection<ShareEntry> _entries = [];
+    private readonly SingleChange _changes;
 
-    public SharedDialog(ItemsRepository repo, IReadOnlyDictionary<string, string> itemTitles)
+    public SharedDialog(IReadOnlyDictionary<string, string> itemTitles)
     {
         InitializeComponent();
-        _repo = repo;
+        _changes = new SingleChange(this, StatusBar);
         _itemTitles = itemTitles;
         ItemsList.ItemsSource = _entries;
-        Loaded += async (_, _) => await ReloadAsync();
+        Loaded += async (_, _) => await ReadAsync();
     }
 
     private ShareEntry? Selected => ItemsList.SelectedItem as ShareEntry;
@@ -42,25 +39,26 @@ public sealed partial class SharedDialog : ContentDialog
             : Strings.Format("Shared_RevokeConfirm", Selected.Title);
     }
 
-    private async Task ReloadAsync()
+    private async Task ReadAsync()
     {
         try
         {
-            var links = await _repo.ListShareLinksAsync();
-            var collections = await _repo.ListShareCollectionsAsync();
-            _entries.Clear();
+            var links = await App.State.AskAsync(r => r.ListShareLinksAsync());
+            var collections = await App.State.AskAsync(r => r.ListShareCollectionsAsync());
+            var archived = links.All(l => _itemTitles.ContainsKey(l.ItemId))
+                ? []
+                : (await App.State.AskAsync(r => r.ListArchivedAsync())).ToDictionary(i => i.Id, i => i.Title);
             foreach (var l in links)
             {
-                var name = _itemTitles.TryGetValue(l.ItemId, out var t)
-                    ? t
-                    : Strings.Get("Shared_LinkFallback");
+                var isArchived = archived.TryGetValue(l.ItemId, out var name);
+                name ??= _itemTitles.GetValueOrDefault(l.ItemId) ?? Strings.Get("Shared_LinkFallback");
                 _entries.Add(
                     new ShareEntry(
                         IsCollection: false,
                         Token: l.Token,
                         Title: Strings.Format("Shared_LinkTitle", name),
                         Subtitle: Strings.Format(
-                            "Shared_Subtitle",
+                            isArchived ? "Shared_SubtitleArchived" : "Shared_Subtitle",
                             l.ViewCount,
                             ExpiryLabel(l.ExpiresAt)
                         ),
@@ -84,17 +82,16 @@ public sealed partial class SharedDialog : ContentDialog
                     )
                 );
             }
-            ItemsList.SelectedItem = null;
-            Status(
+            StatusBar.Tell(
                 InfoBarSeverity.Informational,
-                _entries.Count == 1
-                    ? Strings.Get("Shared_Count_One")
-                    : Strings.Format("Shared_Count_Many", _entries.Count)
+                _entries.Count == 0
+                    ? Strings.Get("Shared_Count_None")
+                    : Strings.Count("Shared_Count_One", "Shared_Count_Many", _entries.Count)
             );
         }
         catch (Exception ex)
         {
-            Status(InfoBarSeverity.Error, ex.Message);
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex));
         }
     }
 
@@ -105,11 +102,11 @@ public sealed partial class SharedDialog : ContentDialog
         try
         {
             ItemActions.Copy(entry.Url);
-            Status(InfoBarSeverity.Success, Strings.Get("Shared_Copied"));
+            StatusBar.Tell(InfoBarSeverity.Success, Strings.Get("Shared_Copied"));
         }
         catch (Exception ex)
         {
-            Status(InfoBarSeverity.Error, ex.Message);
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex));
         }
     }
 
@@ -118,35 +115,24 @@ public sealed partial class SharedDialog : ContentDialog
         if (Selected is not { } entry)
             return;
         RevokeFlyout.Hide();
-        try
-        {
-            if (entry.IsCollection)
-                await _repo.RevokeShareCollectionAsync(entry.Token);
-            else
-                await _repo.RevokeShareLinkAsync(entry.Token);
-            Status(InfoBarSeverity.Success, Strings.Get("Shared_Revoked"));
-            await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            Status(InfoBarSeverity.Error, ex.Message);
-        }
+        var revoked = await _changes.RunAsync(() =>
+            App.State.AskAsync(r =>
+                entry.IsCollection ? r.RevokeShareCollectionAsync(entry.Token) : r.RevokeShareLinkAsync(entry.Token)
+            )
+        );
+        if (!revoked)
+            return;
+        ItemsList.TakeOut(_entries, entry);
+        StatusBar.Tell(InfoBarSeverity.Success, Strings.Get("Shared_Revoked"));
     }
 
     private static string ExpiryLabel(DateTime? expiresAt)
     {
         if (expiresAt is null)
             return Strings.Get("Shared_NoExpiry");
-        return expiresAt.Value <= DateTime.UtcNow
+        return expiresAt.Value.ToUniversalTime() <= DateTime.UtcNow
             ? Strings.Get("Shared_Expired")
             : Strings.Format("Shared_Expires", expiresAt.Value.ToLocalTime());
-    }
-
-    private void Status(InfoBarSeverity severity, string msg)
-    {
-        StatusBar.Severity = severity;
-        StatusBar.Title = msg;
-        StatusBar.IsOpen = true;
     }
 
     private sealed record ShareEntry(
@@ -157,6 +143,6 @@ public sealed partial class SharedDialog : ContentDialog
         string Url
     )
     {
-        public string AccessibleName => $"{Title}. {Subtitle}";
+        public override string ToString() => $"{Title}, {Subtitle}";
     }
 }

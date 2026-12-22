@@ -1,183 +1,183 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using LinkManager2.Data;
 using LinkManager2.Dialogs;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.Networking.Connectivity;
 
 namespace LinkManager2;
 
-/// <summary>Startup, session recovery and background app-config/update checks.</summary>
+/// <summary>Startup, synchronization, session recovery and update checks.</summary>
 public sealed partial class MainPage : Page
 {
-    private async void OnLoaded(object sender, RoutedEventArgs e)
+    private static readonly TimeSpan RemoteChangesPause = TimeSpan.FromMilliseconds(1200);
+
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _remoteChanges;
+
+    /// <summary>What was said the last time synchronizing failed.</summary>
+    private string? _syncFailure;
+
+    /// <summary>Shows the copy on this device and then what the server has, going to the list unless something else was <paramref name="asked"/> for.</summary>
+    private async Task StartAsync(Action? asked)
     {
-        if (!App.SupabaseReady)
-        {
-            ((App)Application.Current).Window!.NavigateTo(typeof(LoginPage));
+        await AppState.WaitReadyAsync();
+        if (AccountExit.LeaveIfSignedOut())
             return;
-        }
 
-        if (!App.State.Auth.IsAuthenticated && !await EnsureAuthenticatedFromLocalAsync())
-        {
-            ((App)Application.Current).Window!.NavigateTo(typeof(LoginPage));
-            return;
-        }
-
-        var warning = ((App)Application.Current).Window?.HotkeyWarning;
-
-        _loading = true;
-        try
-        {
-            App.State.LoadCachedItems();
-            RefreshVisible();
-        }
-        catch (Exception ex)
-        {
-            SetStatus(Strings.Format("Startup_CacheUnreadable", ex.Message));
-        }
+        App.State.LoadCached();
+        RefreshVisible();
+        if (asked is not null)
+            asked();
+        else if (Visible.Count > 0 && FocusIsLost)
+            FocusList();
         SetStatus(Strings.Get("Startup_Loading"));
 
+        var synced = await SyncAsync();
+        if (AccountExit.LeaveIfSignedOut())
+            return;
+        RecoverFocus();
+        if (!synced)
+            return;
+        SetStatus(App.MainWindow.HotkeyWarning ?? WelcomeText());
+        await RunStartupChecksAsync();
+    }
+
+    /// <summary>Puts the focus on the list, or on the button to add the first link, unless something of the page or over it has it.</summary>
+    public void RecoverFocus()
+    {
+        if (!FocusIsLost)
+            return;
+        if (Visible.Count > 0)
+            FocusList();
+        else
+            AddButton.Focus(FocusState.Programmatic);
+    }
+
+    /// <summary>Whether the page is on screen, with no menu or dialog over it, and nothing of it has the focus. Where the user has put it is theirs.</summary>
+    private bool FocusIsLost =>
+        IsLoaded
+        && !DialogHelper.IsOpen
+        && VisualTreeHelper.GetOpenPopupsForXamlRoot(XamlRoot).Count == 0
+        && !this.HasFocus();
+
+    private static string WelcomeText() =>
+        App.State.Items.Count switch
+        {
+            0 => Strings.Get("Main_EmptyNone"),
+            1 => Strings.Format("Startup_ItemCountWithUserOne", App.State.Auth.UserEmail),
+            var count => Strings.Format("Startup_ItemCountWithUserMany", count, App.State.Auth.UserEmail),
+        };
+
+    /// <summary>
+    /// Sends what was waiting, reads everything again and follows the changes of other devices from then on. Without
+    /// connection it says so over the copy on this device; if the session is no longer good it goes to the sign-in.
+    /// Returns whether it went well.
+    /// </summary>
+    private async Task<bool> SyncAsync()
+    {
         try
         {
-            await App.State.ReloadAllAsync();
+            await App.State.SyncAsync();
+            if (AccountExit.LeaveIfSignedOut())
+                return false;
+            _ = RealtimeSync.StartAsync(OnRemoteChange);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("sync", ex);
+            if (AccountExit.LeaveIfSignedOut())
+                return false;
+            _syncFailure =
+                SyncErrors.Of(ex) == SyncProblem.Offline
+                    ? Strings.Get("Startup_OfflineShowingCache")
+                    : Strings.Format("Main_ReloadError", Failure.Describe(ex));
+            SetStatus(_syncFailure);
+            return false;
+        }
+        finally
+        {
             _loading = false;
             RefreshVisible();
-            SetStatus(
-                warning
-                    ?? Strings.Format(
-                        "Startup_ItemCountWithUser",
-                        App.State.Items.Count,
-                        App.State.Auth.UserEmail
-                    )
-            );
-            await FlushPendingAsync();
-            StartRealtime();
-
-            _ = RunStartupChecksAsync();
-        }
-        catch (Exception ex)
-        {
-            _loading = false;
-            if (await TryRecoverExpiredSessionAsync(ex))
-                return;
-            UpdateEmptyState();
-            SetStatus(Strings.Format("Startup_OfflineShowingCache", ex.Message));
         }
     }
 
-    /// <summary>
-    /// Direct-startup path: waits for the Supabase client to load and refresh the persisted
-    /// session (no extra network beyond the client's own refresh) and reports whether the
-    /// session is now usable. Returns false so the caller can fall back to LoginPage.
-    /// </summary>
-    private static async Task<bool> EnsureAuthenticatedFromLocalAsync()
+    /// <summary>Synchronizes once the connection is back, so the changes made without it go on their own.</summary>
+    private void WatchNetwork()
     {
-        try
+        _remoteChanges = DispatcherQueue.CreateTimer();
+        _remoteChanges.Interval = RemoteChangesPause;
+        _remoteChanges.IsRepeating = false;
+        _remoteChanges.Tick += async (_, _) =>
         {
-            await App.State.WaitReadyAsync();
-        }
-        catch (Exception ex)
+            if (App.State.Auth.IsAuthenticated && await SyncAsync() && StatusText.Text == _syncFailure)
+                SetStatus(WelcomeText());
+        };
+        NetworkInformation.NetworkStatusChanged += _ =>
         {
-            Diagnostics.Log("wait-ready on direct start", ex);
-        }
-        return App.State.Auth.IsAuthenticated;
+            if (
+                NetworkInformation.GetInternetConnectionProfile()?.GetNetworkConnectivityLevel()
+                == NetworkConnectivityLevel.InternetAccess
+            )
+                DispatcherQueue.TryEnqueue(SyncSoon);
+        };
     }
 
-    private async Task<bool> TryRecoverExpiredSessionAsync(Exception ex)
+    /// <summary>Synchronizes in a moment, once for all the changes that come together, if there is an account to do it for.</summary>
+    private void SyncSoon()
     {
-        if (!AuthService.IsAuthExpired(ex))
-            return false;
-
-        SetStatus(Strings.Get("Startup_SessionExpiredReconnecting"));
-        if (await App.State.Auth.TryRefreshSessionAsync())
-        {
-            try
-            {
-                await App.State.ReloadAllAsync();
-                RefreshVisible();
-                SetStatus(
-                    Strings.Format(
-                        "Startup_ItemCountWithUser",
-                        App.State.Items.Count,
-                        App.State.Auth.UserEmail
-                    )
-                );
-                await FlushPendingAsync();
-                StartRealtime();
-                return true;
-            }
-            catch (Exception retryEx)
-            {
-                Diagnostics.Log("reload after refresh", retryEx);
-            }
-        }
-
-        SetStatus(Strings.Get("Startup_SessionExpired"));
-        await RealtimeSync.StopAsync();
-        App.State.Clear();
-        ((App)Application.Current).Window!.NavigateTo(typeof(LoginPage));
-        return true;
+        if (_started && App.SupabaseReady && App.State.Auth.IsAuthenticated)
+            _remoteChanges?.Start();
     }
 
-    /// <summary>
-    /// Subscribes to remote changes once the list has loaded from the server; a later call is a
-    /// no-op, so every successful full reload can call it and an app started offline catches up.
-    /// Each change reloads the list after a short debounce, except deletes of rows the list never
-    /// had, which realtime sends to every user.
-    /// </summary>
-    private void StartRealtime() =>
-        _ = RealtimeSync.StartAsync(deletedId =>
+    /// <summary>Synchronizes after a change on another device, except the delete of a row the list never had, which realtime sends to every user.</summary>
+    private void OnRemoteChange(string? deletedId) =>
+        DispatcherQueue.TryEnqueue(() =>
         {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                if (deletedId is not null && App.State.Items.All(i => i.Id != deletedId))
-                    return;
-                _realtimeDebounce.Stop();
-                _realtimeDebounce.Start();
-            });
-            return Task.CompletedTask;
+            if (deletedId is null || App.State.Items.Any(i => i.Id == deletedId))
+                SyncSoon();
         });
 
     private async Task RunStartupChecksAsync()
     {
         var gate = await VersionGate.CheckAsync(App.Build);
         if (gate.UpdateRequired)
-        {
             await ForceUpdateAsync(gate.Message);
-            return;
-        }
-        await CheckForUpdatesAsync();
+        else
+            await CheckForUpdatesAsync();
     }
 
     private async Task ForceUpdateAsync(string? gateMessage)
     {
-        SetStatus(Strings.Get("Startup_ForcedUpdateDownloading"));
-        var (status, _) = await UpdateService.CheckAndDownloadAsync();
-        if (status == UpdateStatus.Downloaded)
+        while (true)
         {
-            SetStatus(Strings.Get("Startup_ApplyingUpdate"));
-            await UpdateService.ApplyAndRestartAsync();
+            App.MainWindow.SetStatus(Strings.Get("Startup_ForcedUpdateDownloading"));
+            var (status, _) = await UpdateService.CheckAndDownloadAsync();
+            if (status == UpdateStatus.Downloaded)
+            {
+                App.MainWindow.SetStatus(Strings.Get("Startup_ApplyingUpdate"));
+                if (await UpdateService.ApplyAndRestartAsync())
+                    return;
+                App.MainWindow.SetStatus(Strings.Get("Startup_ApplyUpdateFailed"));
+            }
+            var retry = await DialogHelper.ConfirmAsync(
+                XamlRoot,
+                Strings.Get("Startup_ForcedUpdateTitle"),
+                Strings.Format(
+                    "Startup_ForcedUpdateBody",
+                    gateMessage ?? Strings.Get("Startup_ForcedUpdateDefaultMessage")
+                ),
+                Strings.Get("Startup_ForcedUpdateRetry"),
+                Strings.Get("Common_Close")
+            );
+            if (retry)
+                continue;
+            App.MainWindow.SetStatus(Strings.Get("Startup_UpdatePending"));
             return;
         }
-
-        var message = gateMessage ?? Strings.Get("Startup_ForcedUpdateDefaultMessage");
-        var dlg = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = Strings.Get("Startup_ForcedUpdateTitle"),
-            Content = Strings.Format("Startup_ForcedUpdateBody", message),
-            PrimaryButtonText = Strings.Get("Startup_ForcedUpdateRetry"),
-            CloseButtonText = Strings.Get("Common_Close"),
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        var (shown, result) = await dlg.TryShowGuardedAsync();
-        if (shown && result == ContentDialogResult.Primary)
-        {
-            await ForceUpdateAsync(gateMessage);
-            return;
-        }
-        SetStatus(Strings.Get("Startup_UpdatePending"));
     }
 
     private async Task CheckForUpdatesAsync()
@@ -185,34 +185,17 @@ public sealed partial class MainPage : Page
         var (status, version) = await UpdateService.CheckAndDownloadAsync();
         if (status != UpdateStatus.Downloaded)
             return;
-
-        var dlg = new ContentDialog
-        {
-            XamlRoot = XamlRoot,
-            Title = Strings.Get("Startup_UpdateAvailableTitle"),
-            Content = Strings.Format("Startup_UpdateAvailableBody", version),
-            PrimaryButtonText = Strings.Get("Startup_UpdateAvailableRestart"),
-            CloseButtonText = Strings.Get("Startup_UpdateAvailableLater"),
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        if (await dlg.ShowGuardedAsync() == ContentDialogResult.Primary)
-        {
-            SetStatus(Strings.Get("Startup_ApplyingUpdate"));
-            if (!await UpdateService.ApplyAndRestartAsync())
-                SetStatus(Strings.Get("Startup_ApplyUpdateFailed"));
-        }
-    }
-
-    private async Task FlushPendingAsync()
-    {
-        try
-        {
-            await App.State.FlushPendingAsync();
-            RefreshVisible();
-        }
-        catch (Exception ex)
-        {
-            Diagnostics.Log("flush-pending", ex);
-        }
+        var restart = await DialogHelper.ConfirmAsync(
+            App.MainWindow.RootFrame.XamlRoot,
+            Strings.Get("Startup_UpdateAvailableTitle"),
+            Strings.Format("Startup_UpdateAvailableBody", version),
+            Strings.Get("Startup_UpdateAvailableRestart"),
+            Strings.Get("Startup_UpdateAvailableLater")
+        );
+        if (!restart)
+            return;
+        App.MainWindow.SetStatus(Strings.Get("Startup_ApplyingUpdate"));
+        if (!await UpdateService.ApplyAndRestartAsync())
+            App.MainWindow.SetStatus(Strings.Get("Startup_ApplyUpdateFailed"));
     }
 }

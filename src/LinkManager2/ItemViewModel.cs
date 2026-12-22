@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using LinkManager2.Data;
 
 namespace LinkManager2;
@@ -19,56 +18,51 @@ public sealed class ItemViewModel : INotifyPropertyChanged
     public string Id => _item.Id;
     public string Title => _item.Title;
     public string Value => _item.Value;
-    public string Type => _item.Type;
-    public string? CategoryId => _item.CategoryId;
     public bool IsFavorite => _item.IsFavorite;
-    public bool IsBroken => _item.LinkStatus == "broken";
+    public bool IsBroken => _item.LinkStatus == LinkStatuses.Broken;
+
+    /// <summary>Whether a change to it waits on this device to be sent.</summary>
+    public bool IsWaiting { get; private set; }
 
     public string CategoryName { get; private set; }
 
-    public string DisplayTitle
-    {
-        get
-        {
-            var prefix = _item.IsFavorite ? "★ " : string.Empty;
-            if (IsBroken)
-                prefix += "⚠ ";
-            return prefix + _item.Title;
-        }
-    }
-
+    /// <summary>What the screen reader says of the row first: the title, then what stands out of it.</summary>
     public string AccessibleName
     {
         get
         {
-            var parts = new System.Collections.Generic.List<string>();
+            var parts = new List<string> { _item.Title };
             if (_item.IsFavorite)
                 parts.Add(Strings.Get("Item_Favorite"));
             if (IsBroken)
                 parts.Add(Strings.Get("Item_BrokenLink"));
-            parts.Add(_item.Title);
+            if (IsWaiting)
+                parts.Add(Strings.Get("Item_WaitingBadge.Text"));
             return string.Join(", ", parts);
         }
     }
 
-    public string TypeLabel =>
-        Strings.Get(_item.Type == ItemTypes.Url ? "Item_TypeUrl" : "Item_TypePath");
+    public string Glyph => _item.Type == ItemTypes.Url ? LinkGlyph : FolderGlyph;
 
-    public string Details
-    {
-        get
-        {
-            var status = IsBroken ? " · " + Strings.Get("Item_BrokenShort") : string.Empty;
-            return $"{TypeLabel} · {CategoryName} · {Value}{status}";
-        }
-    }
+    private const string LinkGlyph = "\uE71B";
+    private const string FolderGlyph = "\uE8B7";
 
-    private (string, string, string) _shown;
+    /// <summary>What the screen reader says of the row after its name: what it is, its category and its address.</summary>
+    public string Details =>
+        string.Join(
+            ", ",
+            Strings.Get(_item.Type == ItemTypes.Url ? "Item_TypeUrl" : "Item_TypePath"),
+            CategoryName,
+            Value
+        );
 
-    public ItemViewModel(Item item, string? categoryName)
+    private (string, string) _shown;
+
+    public ItemViewModel(Item item, string? categoryName, bool isWaiting)
     {
         _item = item;
         CategoryName = categoryName ?? Strings.Get("Item_NoCategory");
+        IsWaiting = isWaiting;
         _shown = Shown();
     }
 
@@ -77,36 +71,19 @@ public sealed class ItemViewModel : INotifyPropertyChanged
     /// rebuilt. Notifies only when what the row shows or reads aloud changed, so an unchanged row
     /// stays silent for the screen reader.
     /// </summary>
-    public void UpdateSource(Item item, string? categoryName)
+    public void UpdateSource(Item item, string? categoryName, bool isWaiting)
     {
         _item = item;
         CategoryName = categoryName ?? Strings.Get("Item_NoCategory");
+        IsWaiting = isWaiting;
         var shown = Shown();
         if (shown == _shown)
             return;
         _shown = shown;
-        RaiseAllChanged();
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
     }
 
-    private (string, string, string) Shown() => (DisplayTitle, AccessibleName, Details);
-
-    private void RaiseAllChanged()
-    {
-        OnPropertyChanged(nameof(Title));
-        OnPropertyChanged(nameof(Value));
-        OnPropertyChanged(nameof(Type));
-        OnPropertyChanged(nameof(CategoryId));
-        OnPropertyChanged(nameof(IsFavorite));
-        OnPropertyChanged(nameof(IsBroken));
-        OnPropertyChanged(nameof(CategoryName));
-        OnPropertyChanged(nameof(DisplayTitle));
-        OnPropertyChanged(nameof(AccessibleName));
-        OnPropertyChanged(nameof(TypeLabel));
-        OnPropertyChanged(nameof(Details));
-    }
-
-    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    private (string, string) Shown() => (AccessibleName, Details);
 
     public override string ToString() => AccessibleName;
 }

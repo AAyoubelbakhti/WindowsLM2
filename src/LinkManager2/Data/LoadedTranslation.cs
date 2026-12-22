@@ -10,7 +10,6 @@ namespace LinkManager2.Data;
 internal static class LoadedTranslation
 {
     private const string FileName = "translation.json";
-    private const string TemporaryName = "translation.json.tmp";
     private const string RemovedMarkerName = "translation-removed";
 
     private static string? _folder;
@@ -23,8 +22,6 @@ internal static class LoadedTranslation
     }
 
     private static string Path => System.IO.Path.Combine(Folder, FileName);
-
-    private static string TemporaryPath => System.IO.Path.Combine(Folder, TemporaryName);
 
     private static string RemovedMarker => System.IO.Path.Combine(Folder, RemovedMarkerName);
 
@@ -70,8 +67,7 @@ internal static class LoadedTranslation
     public static void Save(Translation translation, string appVersion)
     {
         var stamped = translation with { AppVersion = appVersion };
-        File.WriteAllText(TemporaryPath, JsonSerializer.Serialize(stamped));
-        File.Move(TemporaryPath, Path, overwrite: true);
+        AtomicFile.WriteText(Path, JsonSerializer.Serialize(stamped));
         Current = stamped;
         try
         {

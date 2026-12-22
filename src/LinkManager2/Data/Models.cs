@@ -7,7 +7,7 @@ namespace LinkManager2.Data;
 [Table("items")]
 public class Item : BaseModel
 {
-    [PrimaryKey("id", false)]
+    [PrimaryKey("id", true)]
     public string Id { get; set; } = string.Empty;
 
     [Column("user_id")]
@@ -58,7 +58,7 @@ public class Item : BaseModel
     [Column("archived_at")]
     public DateTime? ArchivedAt { get; set; }
 
-    [Column("created_at", ignoreOnInsert: true, ignoreOnUpdate: true)]
+    [Column("created_at")]
     public DateTime CreatedAt { get; set; }
 
     [Column("updated_at", ignoreOnInsert: true, ignoreOnUpdate: true)]

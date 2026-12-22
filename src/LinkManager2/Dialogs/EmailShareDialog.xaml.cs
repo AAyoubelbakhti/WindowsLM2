@@ -1,9 +1,11 @@
 using System;
 using LinkManager2.Data;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace LinkManager2.Dialogs;
 
+/// <summary>Sends a link by email, and stays open until it is sent.</summary>
 public sealed partial class EmailShareDialog : ContentDialog
 {
     private readonly string _itemId;
@@ -25,38 +27,30 @@ public sealed partial class EmailShareDialog : ContentDialog
             var email = EmailBox.Text.Trim();
             if (email.Length == 0 || !email.Contains('@'))
             {
-                Status(InfoBarSeverity.Error, Strings.Get("EmailShare_InvalidEmail"));
+                StatusBar.Tell(InfoBarSeverity.Warning, Strings.Get("EmailShare_InvalidEmail"));
+                EmailBox.Focus(FocusState.Programmatic);
                 return;
             }
 
-            Status(InfoBarSeverity.Informational, Strings.Get("EmailShare_Sending"));
+            StatusBar.Tell(InfoBarSeverity.Informational, Strings.Get("EmailShare_Sending"));
 
-            var token =
-                SupabaseClientHolder.Client.Auth.CurrentSession?.AccessToken
-                ?? throw new InvalidOperationException(Strings.Get("EmailShare_NoSession"));
-
-            var error = await WebApi.SendEmailAsync(_itemId, email, MessageBox.Text.Trim(), token);
+            var error = await App.State.AskWebAsync(session =>
+                WebApi.SendEmailAsync(_itemId, email, MessageBox.Text.Trim(), session)
+            );
             if (error is null)
             {
                 args.Cancel = false;
                 return;
             }
-            Status(InfoBarSeverity.Error, error);
+            StatusBar.Tell(InfoBarSeverity.Error, error);
         }
         catch (Exception ex)
         {
-            Status(InfoBarSeverity.Error, ex.Message);
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex));
         }
         finally
         {
             def.Complete();
         }
-    }
-
-    private void Status(InfoBarSeverity severity, string msg)
-    {
-        StatusBar.Severity = severity;
-        StatusBar.Title = msg;
-        StatusBar.IsOpen = true;
     }
 }

@@ -10,16 +10,18 @@
     local:Text.Uid="EmailShare_Dialog"
     DefaultButton="Primary"
     PrimaryButtonClick="OnSendClick">
-    <StackPanel Spacing="12" Width="460">
-        <TextBlock x:Name="ItemLabel" Opacity="0.75" TextWrapping="Wrap" />
-        <TextBox x:Name="EmailBox"
-                 local:Text.Uid="EmailShare_EmailBox"
-                 InputScope="EmailSmtpAddress" />
-        <TextBox x:Name="MessageBox"
-                 local:Text.Uid="EmailShare_MessageBox"
-                 AcceptsReturn="True"
-                 TextWrapping="Wrap"
-                 Height="100" />
-        <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
-    </StackPanel>
+    <ScrollViewer>
+        <StackPanel Spacing="12" Width="460">
+            <TextBlock x:Name="ItemLabel" Style="{StaticResource SecondaryTextStyle}" />
+            <TextBox x:Name="EmailBox"
+                     local:Text.Uid="EmailShare_EmailBox"
+                     InputScope="EmailSmtpAddress" />
+            <TextBox x:Name="MessageBox"
+                     local:Text.Uid="EmailShare_MessageBox"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     Height="100" />
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
+        </StackPanel>
+    </ScrollViewer>
 </ContentDialog>

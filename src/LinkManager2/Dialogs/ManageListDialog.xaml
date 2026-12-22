@@ -8,10 +8,9 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
     local:Text.Uid="ManageList_Dialog">
-    <Grid Width="440" Height="500" RowSpacing="10">
+    <Grid Width="440" MaxHeight="500" RowSpacing="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -19,7 +18,6 @@
 
         <ListView Grid.Row="0"
                   x:Name="ItemsList"
-                  local:Text.Uid="ManageList_ItemsList"
                   SelectionMode="Single"
                   SelectionChanged="OnSelectionChanged">
             <ListView.ItemTemplate>
@@ -54,6 +52,7 @@
                             <TextBlock x:Name="DeleteConfirmText"
                                        TextWrapping="Wrap" />
                             <Button local:Text.Uid="ManageList_ConfirmDeleteButton"
+                                    AutomationProperties.HelpText="{x:Bind DeleteConfirmText.Text, Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     Click="OnDeleteConfirmClick"
                                     HorizontalAlignment="Stretch" />
@@ -80,7 +79,6 @@
         <InfoBar Grid.Row="3"
                  x:Name="StatusBar"
                  IsOpen="False"
-                 IsClosable="False"
-                 AutomationProperties.LiveSetting="Polite" />
+                 IsClosable="False" />
     </Grid>
 </ContentDialog>

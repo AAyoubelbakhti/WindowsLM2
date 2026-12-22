@@ -1,0 +1,26 @@
+<Project>
+  <!-- The version of every package, in one place. The outdated option of `dotnet package list` says which have a newer stable one, and `dotnet package update` takes it. -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- The tests also read it, to check the WinUI types the XAML texts go to. -->
+    <WinAppSdkVersion>2.7.2</WinAppSdkVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
+    <!-- The exact version the Windows App SDK asks for: its build fails with any other. -->
+    <PackageVersion Include="Microsoft.Windows.AI.MachineLearning" Version="2.5.103" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools.WinApp" Version="0.9.0" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK" Version="$(WinAppSdkVersion)" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.AI" Version="$(WinAppSdkVersion)" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.Search" Version="$(WinAppSdkVersion)" />
+    <PackageVersion Include="Microsoft.WindowsAppSDK.Widgets" Version="$(WinAppSdkVersion)" />
+    <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageVersion Include="Supabase" Version="8.19.0" />
+    <PackageVersion Include="System.Reflection.MetadataLoadContext" Version="11.0.1" />
+    <PackageVersion Include="Velopack" Version="1.2.161" />
+    <PackageVersion Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>

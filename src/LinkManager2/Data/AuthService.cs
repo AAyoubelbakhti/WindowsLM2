@@ -11,6 +11,18 @@ public sealed class AuthService
 
     private readonly Supabase.Client _client = SupabaseClientHolder.Client;
 
+    /// <summary>Raised when the session ends, also when the client gives it up on its own because the server does not renew it; from any thread.</summary>
+    public event Action? SignedOut;
+
+    public AuthService() =>
+        _client.Auth.AddStateChangedListener(
+            (_, state) =>
+            {
+                if (state == Constants.AuthState.SignedOut)
+                    SignedOut?.Invoke();
+            }
+        );
+
     public Session? CurrentSession => _client.Auth.CurrentSession;
     public User? CurrentUser => _client.Auth.CurrentUser;
     public string? UserEmail => CurrentUser?.Email;
@@ -20,18 +32,19 @@ public sealed class AuthService
     {
         var session = await _client.Auth.SignIn(email, password);
         if (session is null)
-            throw new InvalidOperationException(Strings.Get("Auth_EmptySession"));
+            throw new NoSessionException();
         _ = NoteLoginAsync();
     }
 
     public async Task SignUpWithEmailAsync(string email, string password)
     {
-        await _client.Auth.SignUp(email, password);
+        await _client.Auth.SignUpAsync(Constants.SignUpType.Email, email, password);
         if (IsAuthenticated)
             _ = NoteLoginAsync();
     }
 
-    public Task SignOutAsync() => _client.Auth.SignOut();
+    /// <summary>Signs out on this device alone; the user's other sessions stay open.</summary>
+    public Task SignOutAsync() => _client.Auth.SignOut(Constants.SignOutScope.Local);
 
     public Task SendPasswordResetEmailAsync(string email) =>
         _client.Auth.ResetPasswordForEmail(email);
@@ -81,6 +94,7 @@ public sealed class AuthService
         }
     }
 
+    /// <summary>Renews the session, and says whether there is one the server will take. If the server cannot be reached that is thrown, as the session may still be good.</summary>
     public async Task<bool> TryRefreshSessionAsync()
     {
         try
@@ -88,51 +102,10 @@ public sealed class AuthService
             await _client.Auth.RefreshSession();
             return CurrentSession is not null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (SyncErrors.Of(ex) != SyncProblem.Offline)
         {
             Diagnostics.Log("refresh-session", ex);
             return false;
         }
-    }
-
-    public static bool IsAuthExpired(Exception? ex)
-    {
-        for (var cur = ex; cur is not null; cur = cur.InnerException)
-        {
-            if (
-                cur is Supabase.Postgrest.Exceptions.PostgrestException pex
-                && pex.StatusCode == 401
-            )
-                return true;
-            var msg = cur.Message ?? string.Empty;
-            if (
-                msg.Contains("JWT expired", StringComparison.OrdinalIgnoreCase)
-                || msg.Contains("invalid_grant", StringComparison.OrdinalIgnoreCase)
-            )
-                return true;
-        }
-        return false;
-    }
-
-    public static string DescribeError(Exception ex)
-    {
-        if (ex is OperationCanceledException)
-            return Strings.Get("Auth_Cancelled");
-        var msg = ex.Message ?? string.Empty;
-        if (
-            msg.Contains("invalid", StringComparison.OrdinalIgnoreCase)
-            || msg.Contains("credential", StringComparison.OrdinalIgnoreCase)
-        )
-            return Strings.Get("Auth_InvalidCredentials");
-        if (
-            msg.Contains("already registered", StringComparison.OrdinalIgnoreCase)
-            || msg.Contains("already been registered", StringComparison.OrdinalIgnoreCase)
-        )
-            return Strings.Get("Auth_AlreadyRegistered");
-        if (msg.Contains("rate", StringComparison.OrdinalIgnoreCase))
-            return Strings.Get("Auth_RateLimited");
-        if (msg.Contains("not confirmed", StringComparison.OrdinalIgnoreCase))
-            return Strings.Get("Auth_NotConfirmed");
-        return msg.Length > 0 ? msg : ex.GetType().Name;
     }
 }

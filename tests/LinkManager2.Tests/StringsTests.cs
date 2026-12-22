@@ -5,8 +5,8 @@ namespace LinkManager2.Tests;
 
 public sealed class StringsTests : IDisposable
 {
-    private const string Save = "Settings_SaveButton.Content";
-    private const string Back = "Settings_BackButton.Content";
+    private const string Save = "Settings_AccountLink.Content";
+    private const string Back = "Settings_SaveNameButton.Content";
 
     public void Dispose() => Strings.Load(new Dictionary<string, string>());
 
@@ -47,8 +47,8 @@ public sealed class StringsTests : IDisposable
     public void An_element_takes_every_text_of_its_uid_and_nothing_else()
     {
         Assert.Equal(
-            ["Settings_SaveButton.Content", "Settings_SaveButton." + UidKeys.AutomationName],
-            Strings.KeysOf("Settings_SaveButton").Order(StringComparer.Ordinal)
+            ["Settings_AccountLink.Content", "Settings_AccountLink." + UidKeys.AutomationName],
+            Strings.KeysOf("Settings_AccountLink").Order(StringComparer.Ordinal)
         );
         Assert.Empty(Strings.KeysOf("Settings_Save"));
     }

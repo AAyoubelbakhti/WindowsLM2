@@ -35,6 +35,9 @@ internal static partial class Strings
     public static string Format(string key, params object?[] args) =>
         string.Format(CultureInfo.CurrentCulture, Get(key), args);
 
+    /// <summary>The text <paramref name="one"/> for a count of one, or <paramref name="many"/> with the count for any other.</summary>
+    public static string Count(string one, string many, int count) => count == 1 ? Get(one) : Format(many, count);
+
     /// <summary>The app's own text of <paramref name="key"/> in the UI language, or null, logged, when it has
     /// none.</summary>
     private static partial string? Shipped(string key);

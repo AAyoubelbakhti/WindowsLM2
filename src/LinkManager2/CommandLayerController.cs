@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LinkManager2;
 
+/// <summary>What the global shortcut, the tray and the jump list do, from anywhere in Windows: open the window, search, and save or open what is in the clipboard, the browser or Explorer.</summary>
 internal sealed class CommandLayerController
 {
     private readonly MainWindow _window;
@@ -17,12 +18,9 @@ internal sealed class CommandLayerController
     {
         var foreground = GetForegroundWindow();
         _window.ShowFromTray();
-        var root = _window.ContentXamlRoot;
-        if (root is null)
-            return;
-
-        var dlg = new CommandLayerDialog { XamlRoot = root };
+        var dlg = new CommandLayerDialog { XamlRoot = await _window.ContentReadyAsync() };
         await dlg.ShowGuardedAsync();
+        RecoverFocus();
         Dispatch(dlg.Chosen, foreground);
     }
 
@@ -37,8 +35,8 @@ internal sealed class CommandLayerController
     public void Search()
     {
         _window.ShowFromTray();
-        if (_window.RootFrame.Content is MainPage page)
-            page.FocusSearch();
+        if (!DialogHelper.IsOpen)
+            _window.ShowMainPage()?.FocusSearch();
     }
 
     private async void Dispatch(char key, IntPtr savedForeground)
@@ -49,9 +47,7 @@ internal sealed class CommandLayerController
                 _window.ShowFromTray();
                 break;
             case 'f':
-                _window.ShowFromTray();
-                if (_window.RootFrame.Content is MainPage searchPage)
-                    searchPage.FocusSearch();
+                Search();
                 break;
             case 'a':
                 await OpenClipboardTargetAsync();
@@ -61,8 +57,7 @@ internal sealed class CommandLayerController
                 break;
             case 'h':
                 _window.ShowFromTray();
-                if (_window.ContentXamlRoot is { } root)
-                    await DialogHelper.InfoAsync(root, Help.Title, Help.Body);
+                await _window.ShowShortcutsAsync();
                 break;
             case 'l':
                 var cap = await CaptureBrowserUrlAsync(savedForeground);
@@ -86,127 +81,102 @@ internal sealed class CommandLayerController
         }
     }
 
+    /// <summary>Adds a link from outside the list, which then shows it, and tells it in a notification too, as the window may go back behind the others.</summary>
     private async Task QuickAddAsync(string title, string value)
     {
-        if (_window.ContentXamlRoot is not { } root)
+        if (!await IsReadyToSaveAsync())
             return;
-        await Task.Yield();
-
-        string normalized = string.Empty;
-        if (!string.IsNullOrWhiteSpace(value))
-        {
-            var (detected, type) = Validation.DetectType(value);
-            if (!detected)
-            {
-                _window.SetStatus(Strings.Get("Layer_CapturedValueInvalid"));
-                return;
-            }
-            normalized = type == ItemTypes.Url ? Validation.NormalizeUrl(value) : value;
-        }
-
-        var dlg = new AddEditDialog(App.State.Categories, null, title, normalized)
-        {
-            XamlRoot = root,
-        };
-        if (await dlg.ShowGuardedAsync() != ContentDialogResult.Primary)
+        var added = await LinkEditor.AddAsync(await _window.ContentReadyAsync(), title, value);
+        RecoverFocus();
+        if (added is not { } saved)
             return;
+        ShowSaved(saved.Message);
+        Notifications.Show(
+            Strings.Get(
+                saved.Outcome == WriteOutcome.Queued ? "Layer_NotificationQueued" : "Layer_NotificationSaved"
+            ),
+            saved.Message
+        );
+        if (await LinkEditor.CompleteAsync(saved))
+            (_window.RootFrame.Content as MainPage)?.ShowChanges();
+    }
 
-        var (ok, finalType) = Validation.DetectType(dlg.ItemValue);
-        if (!ok)
-            return;
-        normalized =
-            finalType == ItemTypes.Url ? Validation.NormalizeUrl(dlg.ItemValue) : dlg.ItemValue;
-        try
+    /// <summary>Whether there is an account to save in, which it asks for if not. It waits for the window, the session and the lists, still being read when the app has just been opened for this.</summary>
+    private async Task<bool> IsReadyToSaveAsync()
+    {
+        await _window.ContentReadyAsync();
+        if (App.SupabaseReady)
         {
-            var result = await App.State.AddItemAsync(
-                dlg.ItemTitle,
-                normalized,
-                finalType,
-                dlg.ItemCategoryId,
-                description: dlg.ItemDescription
-            );
-            if (_window.RootFrame.Content is MainPage mp)
-                await mp.RefreshAfterExternalChangeAsync();
-            var message =
-                result == AppState.AddResult.QueuedOffline
-                    ? Strings.Format("Actions_AddQueued", dlg.ItemTitle)
-                    : Strings.Format("Actions_Added", dlg.ItemTitle);
-            _window.SetStatus(message);
-            Notifications.Show(
-                Strings.Get(
-                    result == AppState.AddResult.QueuedOffline
-                        ? "Layer_NotificationQueued"
-                        : "Layer_NotificationSaved"
-                ),
-                message
-            );
+            await AppState.WaitReadyAsync();
+            App.State.LoadCached();
+            if (App.State.Auth.IsAuthenticated)
+                return true;
         }
-        catch (Exception ex)
-        {
-            _window.SetStatus(Strings.Format("Layer_AddError", ex.Message));
-        }
+        _window.SetStatus(Strings.Get("Layer_SignInFirst"));
+        return false;
+    }
+
+    /// <summary>Gives the focus to the list when it had none before the dialog, as when the app was opened for it.</summary>
+    private void RecoverFocus() => (_window.RootFrame.Content as MainPage)?.RecoverFocus();
+
+    private void ShowSaved(string message)
+    {
+        (_window.RootFrame.Content as MainPage)?.ShowChanges();
+        _window.SetStatus(message);
     }
 
     private async Task OpenClipboardTargetAsync()
     {
+        if (await ReadClipboardAsync() is not { } target)
+            return;
         try
         {
-            var pkg = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
-            if (!pkg.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text))
-                return;
-            var text = (await pkg.GetTextAsync())?.Trim();
-            if (string.IsNullOrEmpty(text))
-                return;
-            var (ok, _) = Validation.DetectType(text);
-            if (!ok)
-            {
-                _window.SetStatus(Strings.Get("Layer_ClipboardNotTarget"));
-                return;
-            }
-            System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo { FileName = text, UseShellExecute = true }
-            );
+            ItemActions.OpenPage(target.Value);
         }
         catch (Exception ex)
         {
-            _window.SetStatus(Strings.Format("Layer_ClipboardOpenError", ex.Message));
+            Diagnostics.Log("open clipboard", ex);
+            _window.SetStatus(Strings.Get("Layer_ClipboardOpenError"));
         }
     }
 
     private async Task SaveClipboardTargetAsync()
     {
         _window.ShowFromTray();
-        string? text;
+        if (await IsReadyToSaveAsync() && await ReadClipboardAsync() is { } target)
+            await QuickAddAsync(
+                target.Type == ItemTypes.Path ? System.IO.Path.GetFileName(target.Value) : string.Empty,
+                target.Value
+            );
+    }
+
+    /// <summary>The link or path in the clipboard, or null, having said why there is none.</summary>
+    private async Task<LinkTarget?> ReadClipboardAsync()
+    {
         try
         {
-            var pkg = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
-            if (!pkg.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text))
+            var content = Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
+            if (!content.Contains(Windows.ApplicationModel.DataTransfer.StandardDataFormats.Text))
             {
                 _window.SetStatus(Strings.Get("Layer_ClipboardNoText"));
-                return;
+                return null;
             }
-            text = (await pkg.GetTextAsync())?.Trim();
+            var text = await content.GetTextAsync();
+            var target = Validation.Parse(text);
+            if (target is null)
+                _window.SetStatus(
+                    Strings.Get(
+                        string.IsNullOrWhiteSpace(text) ? "Layer_ClipboardEmpty" : "Layer_ClipboardNotTarget"
+                    )
+                );
+            return target;
         }
         catch (Exception ex)
         {
-            _window.SetStatus(Strings.Format("Layer_ClipboardReadError", ex.Message));
-            return;
+            Diagnostics.Log("read clipboard", ex);
+            _window.SetStatus(Strings.Get("Layer_ClipboardReadError"));
+            return null;
         }
-
-        if (string.IsNullOrEmpty(text))
-        {
-            _window.SetStatus(Strings.Get("Layer_ClipboardEmpty"));
-            return;
-        }
-        var (ok, type) = Validation.DetectType(text);
-        if (!ok)
-        {
-            _window.SetStatus(Strings.Get("Layer_ClipboardNotTarget"));
-            return;
-        }
-
-        var title = type == ItemTypes.Path ? System.IO.Path.GetFileName(text) : string.Empty;
-        await QuickAddAsync(title, text);
     }
 
     /// <summary>

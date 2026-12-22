@@ -4,26 +4,18 @@
  * the owner's OAuth session (wrangler login), with no token. Packages go first and indexes last, with a short cache so
  * that clients soon see the new version; then the previous version leaves, as the feed keeps only the latest.
  *
- * The transition command publishes to R2 and then to the old feed in Vercel Blob, which installs up to 1.10.0 still
- * read. It needs the dependencies and BLOB_READ_WRITE_TOKEN from a file kept out of the repository.
- *
  *   node tools/feed.mjs publish <folder> <version> [<previous version>]
  *   node tools/feed.mjs show
- *   pnpm --dir tools install
- *   node --env-file=<token file> tools/feed.mjs transition <folder> <version> <previous version>
  */
 import { spawnSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ACCOUNT_ID = '26348306293a4d0633a34634128acd44';
 const BUCKET = 'linkmanager-updates';
 const FEED = 'linkmanager/win/';
 const FEED_URL = `https://updates.aelbak.dev/${FEED}`;
-const BLOB_FEED = 'updates/win/';
 const INDEXES = ['RELEASES', 'releases.win.json'];
-const INDEX_MAX_AGE_SECONDS = 60;
-const INDEX_CACHE = `public, max-age=${INDEX_MAX_AGE_SECONDS}`;
+const INDEX_CACHE = 'public, max-age=60';
 const PACKAGE_CACHE = 'public, max-age=2592000';
 const [command, folder, version, previous] = process.argv.slice(2);
 
@@ -65,36 +57,5 @@ function publish() {
   }
 }
 
-/** Publishes the release to the Vercel Blob feed the way it was done before R2, then lists that feed. */
-async function publishBlob() {
-  const { del, list, put } = await import('@vercel/blob');
-  for (const name of packages(version)) {
-    const path = join(folder, name);
-    await put(BLOB_FEED + name, readFileSync(path), {
-      access: 'public',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      multipart: statSync(path).size > 50_000_000,
-    });
-    console.log('uploaded to Blob', name);
-  }
-  for (const name of INDEXES) {
-    await put(BLOB_FEED + name, readFileSync(join(folder, name)), {
-      access: 'public',
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      cacheControlMaxAge: INDEX_MAX_AGE_SECONDS,
-    });
-    console.log('uploaded to Blob', name);
-  }
-  const { blobs } = await list({ prefix: BLOB_FEED });
-  for (const blob of blobs.filter((item) => previous && item.pathname.includes(`LinkManager-${previous}-`))) {
-    await del(blob.url);
-    console.log('removed from Blob', blob.pathname);
-  }
-  for (const blob of (await list({ prefix: BLOB_FEED })).blobs) console.log(blob.pathname, blob.size);
-}
-
-if (command === 'publish' || command === 'transition') publish();
-if (command === 'transition') await publishBlob();
+if (command === 'publish') publish();
 await show();

@@ -10,7 +10,7 @@
     local:Text.Uid="ItemTags_Dialog"
     DefaultButton="Primary"
     PrimaryButtonClick="OnSaveClick">
-    <Grid Width="440" Height="420" RowSpacing="10">
+    <Grid Width="440" MaxHeight="420" RowSpacing="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -20,8 +20,7 @@
 
         <TextBlock Grid.Row="0"
                    x:Name="ItemLabel"
-                   Opacity="0.7"
-                   TextWrapping="Wrap" />
+                   Style="{StaticResource SecondaryTextStyle}" />
 
         <ListView Grid.Row="1"
                   x:Name="TagsList"
@@ -49,9 +48,8 @@
         </Grid>
 
         <InfoBar Grid.Row="3"
-                 x:Name="ErrorBar"
+                 x:Name="StatusBar"
                  IsOpen="False"
-                 Severity="Error"
                  IsClosable="False" />
     </Grid>
 </ContentDialog>

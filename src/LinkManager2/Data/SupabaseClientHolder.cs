@@ -13,8 +13,6 @@ public static class SupabaseClientHolder
     public static Client Client => _client ?? throw NotInit();
     public static string SupabaseUrl => _url ?? throw NotInit();
     public static string AnonKey => _anonKey ?? throw NotInit();
-    public static bool IsReady =>
-        _client is not null && (_initTask?.IsCompletedSuccessfully ?? false);
 
     public static void Init(string url, string anonKey)
     {
@@ -30,7 +28,7 @@ public static class SupabaseClientHolder
         );
         _client.Auth.SetPersistence(new LocalFileSessionHandler());
         UseApiKeyOnlyRealtimeHandshake(_client);
-        _initTask = Task.Run(() => InitializeAndRefreshAsync(_client));
+        _initTask = Task.Run(() => InitializeAsync(_client));
     }
 
     /// <summary>
@@ -55,30 +53,16 @@ public static class SupabaseClientHolder
 
     public static Task Ready => _initTask ?? throw NotInit();
 
-    private static async Task InitializeAndRefreshAsync(Client c)
+    /// <summary>Loads the session kept on this device and renews it. The client itself drops one the server refuses for good and keeps it on any other failure.</summary>
+    private static async Task InitializeAsync(Client c)
     {
         try
         {
             await c.InitializeAsync();
-            c.Auth.LoadSession();
-
-            var s = c.Auth.CurrentSession;
-            if (s is null || string.IsNullOrEmpty(s.RefreshToken))
-                return;
-            try
-            {
-                await c.Auth.RefreshSession();
-            }
-            catch (Exception ex)
-            {
-                if (!IsTransientNet(ex))
-                    WipeSession(c);
-            }
         }
         catch (Exception ex)
         {
-            if (!IsTransientNet(ex))
-                WipeSession(c);
+            Diagnostics.Log("supabase init", ex);
         }
     }
 
@@ -99,36 +83,6 @@ public static class SupabaseClientHolder
             c.Auth.Shutdown();
         }
         catch { }
-    }
-
-    /// <summary>Drops a session that failed to refresh for a non-transient reason. Each step is
-    /// guarded because wiping is a recovery path that must not throw.</summary>
-    private static void WipeSession(Client c)
-    {
-        try
-        {
-            new LocalFileSessionHandler().DestroySession();
-        }
-        catch { }
-        try
-        {
-            c.Auth.Shutdown();
-        }
-        catch { }
-    }
-
-    private static bool IsTransientNet(Exception? ex)
-    {
-        for (var cur = ex; cur is not null; cur = cur.InnerException)
-            if (
-                cur
-                is System.Net.Http.HttpRequestException
-                    or System.Net.Sockets.SocketException
-                    or TaskCanceledException
-                    or System.IO.IOException
-            )
-                return true;
-        return false;
     }
 
     private static InvalidOperationException NotInit() => new("Supabase not initialised.");

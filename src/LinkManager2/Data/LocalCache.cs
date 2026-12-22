@@ -1,175 +1,249 @@
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace LinkManager2.Data;
 
+/// <summary>A change waiting in the queue, under the number that orders it.</summary>
+public sealed record PendingChange(long Id, ItemChange Change);
+
 /// <summary>
-/// Local SQLite mirror of items and an offline pending-ops queue, segregated per user.
-/// Every row carries the owning user id so a second account on the same machine never
-/// sees the first account's cache and never inherits its queued writes.
+/// What this device keeps of each user: a copy of their lists, to show without connection, and the queue of changes
+/// not sent yet. Everything goes under the id of its user, so a second account never sees or sends what is of the first.
 /// </summary>
 public sealed class LocalCache : IDisposable
 {
+    private const string Items = "items";
+    private const string Categories = "categories";
+    private const string Tags = "tags";
+    private const string ItemTags = "item_tags";
+
+    private const int Corrupt = 11;
+    private const int NotADatabase = 26;
+
     private readonly SqliteConnection _conn;
 
-    private string _userId = string.Empty;
+    private LocalCache(SqliteConnection conn) => _conn = conn;
 
-    public LocalCache()
+    /// <summary>Whether it started empty because the one there was damaged, with whatever was not sent yet.</summary>
+    public bool ReplacesDamaged { get; private set; }
+
+    /// <summary>Opens the file at <paramref name="path"/>. One that is damaged is set aside, as it would keep the app from starting; any other failure, as a full disk, is thrown with the file as it was.</summary>
+    public static LocalCache Open(string path)
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "LinkManager");
-        Directory.CreateDirectory(dir);
-        var dbPath = Path.Combine(dir, "cache.db");
-
-        _conn = new SqliteConnection($"Data Source={dbPath}");
-        _conn.Open();
-        EnsureSchema();
+        try
+        {
+            return Connect(path);
+        }
+        catch (SqliteException ex) when (ex.SqliteErrorCode is Corrupt or NotADatabase)
+        {
+            Diagnostics.Log("cache unreadable, set aside", ex);
+            File.Move(path, $"{path}.unreadable-{DateTime.UtcNow:yyyyMMddHHmmssfff}");
+            var cache = Connect(path);
+            cache.ReplacesDamaged = true;
+            return cache;
+        }
     }
 
-    public void SetUser(string? userId) => _userId = userId ?? string.Empty;
-
-    private void EnsureSchema()
+    private static LocalCache Connect(string path)
     {
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = """
-            CREATE TABLE IF NOT EXISTS items_cache (
-                id TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL DEFAULT '',
-                title TEXT NOT NULL,
-                value TEXT NOT NULL,
-                type TEXT NOT NULL,
-                category_id TEXT,
-                category_name TEXT,
-                updated_at TEXT NOT NULL
+        var conn = new SqliteConnection(
+            new SqliteConnectionStringBuilder { DataSource = path, Pooling = false }.ConnectionString
+        );
+        try
+        {
+            conn.Open();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "PRAGMA quick_check(1)";
+            if (cmd.ExecuteScalar() is not "ok")
+                throw new SqliteException("The database is damaged", Corrupt);
+            cmd.CommandText = """
+                CREATE TABLE IF NOT EXISTS snapshots (
+                    user_id TEXT NOT NULL,
+                    list TEXT NOT NULL,
+                    json TEXT NOT NULL,
+                    PRIMARY KEY (user_id, list)
+                );
+                CREATE TABLE IF NOT EXISTS pending_ops (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL DEFAULT '',
+                    op TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                DROP TABLE IF EXISTS items_cache;
+                """;
+            cmd.ExecuteNonQuery();
+            cmd.CommandText = "SELECT COUNT(*) FROM pragma_table_info('pending_ops') WHERE name = 'user_id'";
+            if (cmd.ExecuteScalar() is 0L)
+            {
+                cmd.CommandText = "ALTER TABLE pending_ops ADD COLUMN user_id TEXT NOT NULL DEFAULT ''";
+                cmd.ExecuteNonQuery();
+            }
+            return new LocalCache(conn);
+        }
+        catch
+        {
+            conn.Dispose();
+            throw;
+        }
+    }
+
+    public void SaveItems(string userId, IEnumerable<Item> items) =>
+        SaveList(userId, Items, items.Select(ItemData.Of));
+
+    public void SaveCategories(string userId, IEnumerable<Category> categories) =>
+        SaveList(userId, Categories, categories.Select(c => new NamedData(c.Id, c.Name)));
+
+    public void SaveTags(string userId, IEnumerable<Tag> tags) =>
+        SaveList(userId, Tags, tags.Select(t => new NamedData(t.Id, t.Name)));
+
+    public void SaveItemTags(string userId, IReadOnlyDictionary<string, HashSet<string>> tagsOfItems) =>
+        SaveList(userId, ItemTags, tagsOfItems.Select(e => new ItemTagsData(e.Key, [.. e.Value])));
+
+    public List<Item> LoadItems(string userId) =>
+        LoadList<ItemData>(userId, Items).ConvertAll(i => i.ToItem(userId));
+
+    public List<Category> LoadCategories(string userId) =>
+        LoadList<NamedData>(userId, Categories).ConvertAll(c => new Category { Id = c.Id, Name = c.Name });
+
+    public List<Tag> LoadTags(string userId) =>
+        LoadList<NamedData>(userId, Tags).ConvertAll(t => new Tag { Id = t.Id, Name = t.Name });
+
+    public Dictionary<string, HashSet<string>> LoadItemTags(string userId) =>
+        LoadList<ItemTagsData>(userId, ItemTags).ToDictionary(e => e.ItemId, e => e.TagIds.ToHashSet());
+
+    /// <summary>Keeps a copy of a list, if it can be written: what it is a copy of has been read all the same.</summary>
+    private void SaveList<T>(string userId, string list, IEnumerable<T> rows)
+    {
+        try
+        {
+            Execute(
+                "INSERT OR REPLACE INTO snapshots (user_id, list, json) VALUES ($uid, $list, $json)",
+                ("$uid", userId),
+                ("$list", list),
+                ("$json", JsonSerializer.Serialize(rows))
             );
-            CREATE TABLE IF NOT EXISTS pending_ops (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id TEXT NOT NULL DEFAULT '',
-                op TEXT NOT NULL,
-                payload TEXT NOT NULL,
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        }
+        catch (SqliteException ex)
+        {
+            Diagnostics.Log($"cache list {list} not saved", ex);
+        }
+    }
+
+    private List<T> LoadList<T>(string userId, string list)
+    {
+        using var cmd = Command(
+            "SELECT json FROM snapshots WHERE user_id = $uid AND list = $list",
+            ("$uid", userId),
+            ("$list", list)
+        );
+        if (cmd.ExecuteScalar() is not string json)
+            return [];
+        try
+        {
+            return JsonSerializer.Deserialize<List<T>>(json) ?? [];
+        }
+        catch (JsonException ex)
+        {
+            Diagnostics.Log($"cache list {list} unreadable", ex);
+            return [];
+        }
+    }
+
+    /// <summary>Adds the changes at the end of the user's queue, all or none, and returns them with their numbers.</summary>
+    public IReadOnlyList<PendingChange> Enqueue(string userId, IReadOnlyList<ItemChange> changes)
+    {
+        using var transaction = _conn.BeginTransaction();
+        var queued = new List<PendingChange>();
+        foreach (var change in changes)
+        {
+            var (op, payload) = ItemChangeFormat.Write(change);
+            using var cmd = Command(
+                "INSERT INTO pending_ops (user_id, op, payload) VALUES ($uid, $op, $payload) RETURNING id",
+                ("$uid", userId),
+                ("$op", op),
+                ("$payload", payload)
             );
-        """;
-        cmd.ExecuteNonQuery();
-        MigrateAddUserIdColumn("items_cache");
-        MigrateAddUserIdColumn("pending_ops");
-    }
-
-    private void MigrateAddUserIdColumn(string table)
-    {
-        if (ColumnExists(table, "user_id")) return;
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = $"ALTER TABLE {table} ADD COLUMN user_id TEXT NOT NULL DEFAULT ''";
-        cmd.ExecuteNonQuery();
-    }
-
-    private bool ColumnExists(string table, string column)
-    {
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = $"PRAGMA table_info({table})";
-        using var r = cmd.ExecuteReader();
-        while (r.Read())
-            if (string.Equals(r.GetString(1), column, StringComparison.OrdinalIgnoreCase)) return true;
-        return false;
-    }
-
-    public void ReplaceItems(IEnumerable<Item> items, IEnumerable<Category> categories)
-    {
-        var cats = categories.ToDictionary(c => c.Id, c => c.Name);
-        using var tx = _conn.BeginTransaction();
-        using (var del = _conn.CreateCommand())
-        {
-            del.Transaction = tx;
-            del.CommandText = "DELETE FROM items_cache WHERE user_id = $uid";
-            del.Parameters.AddWithValue("$uid", _userId);
-            del.ExecuteNonQuery();
+            queued.Add(new PendingChange((long)cmd.ExecuteScalar()!, change));
         }
-        foreach (var i in items)
+        transaction.Commit();
+        return queued;
+    }
+
+    /// <summary>The user's queue, in order. Changes of earlier versions get their id here, for good; one no version of the app can read is dropped.</summary>
+    public IReadOnlyList<PendingChange> ReadPending(string userId)
+    {
+        var rows = new List<(long Id, string Op, string Payload)>();
+        using (
+            var cmd = Command(
+                "SELECT id, op, payload FROM pending_ops WHERE user_id = $uid ORDER BY id",
+                ("$uid", userId)
+            )
+        )
+        using (var reader = cmd.ExecuteReader())
+            while (reader.Read())
+                rows.Add((reader.GetInt64(0), reader.GetString(1), reader.GetString(2)));
+
+        var pending = new List<PendingChange>();
+        foreach (var (id, op, payload) in rows)
         {
-            using var ins = _conn.CreateCommand();
-            ins.Transaction = tx;
-            ins.CommandText = """
-                INSERT OR REPLACE INTO items_cache
-                  (id, user_id, title, value, type, category_id, category_name, updated_at)
-                VALUES ($id, $uid, $title, $value, $type, $cat_id, $cat_name, $updated)
-            """;
-            ins.Parameters.AddWithValue("$id", i.Id);
-            ins.Parameters.AddWithValue("$uid", _userId);
-            ins.Parameters.AddWithValue("$title", i.Title);
-            ins.Parameters.AddWithValue("$value", i.Value);
-            ins.Parameters.AddWithValue("$type", i.Type);
-            ins.Parameters.AddWithValue("$cat_id", (object?)i.CategoryId ?? DBNull.Value);
-            ins.Parameters.AddWithValue("$cat_name", i.CategoryId is not null && cats.TryGetValue(i.CategoryId, out var n) ? n : DBNull.Value);
-            ins.Parameters.AddWithValue("$updated", i.UpdatedAt.ToString("O"));
-            ins.ExecuteNonQuery();
+            if (ItemChangeFormat.Read(op, payload) is not { } change)
+            {
+                Diagnostics.Log($"pending change {id} unreadable", new FormatException(op));
+                DeletePending(id);
+                continue;
+            }
+            if (ItemChangeFormat.IsLegacy(op))
+                RewritePending(id, change);
+            pending.Add(new PendingChange(id, change));
         }
-        tx.Commit();
+        return pending;
     }
 
-    public IReadOnlyList<CachedItem> LoadItems()
+    private void RewritePending(long id, ItemChange change)
     {
-        var result = new List<CachedItem>();
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = "SELECT id, title, value, type, category_id, category_name FROM items_cache WHERE user_id = $uid ORDER BY title COLLATE NOCASE";
-        cmd.Parameters.AddWithValue("$uid", _userId);
-        using var r = cmd.ExecuteReader();
-        while (r.Read())
-        {
-            result.Add(new CachedItem(
-                Id: r.GetString(0),
-                Title: r.GetString(1),
-                Value: r.GetString(2),
-                Type: r.GetString(3),
-                CategoryId: r.IsDBNull(4) ? null : r.GetString(4),
-                CategoryName: r.IsDBNull(5) ? null : r.GetString(5)));
-        }
-        return result;
+        var (op, payload) = ItemChangeFormat.Write(change);
+        Execute(
+            "UPDATE pending_ops SET op = $op, payload = $payload WHERE id = $id",
+            ("$op", op),
+            ("$payload", payload),
+            ("$id", id)
+        );
     }
 
-    public void EnqueuePending(string op, string payloadJson)
+    public bool IsPending(long id)
     {
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = "INSERT INTO pending_ops (user_id, op, payload) VALUES ($uid, $op, $p)";
-        cmd.Parameters.AddWithValue("$uid", _userId);
-        cmd.Parameters.AddWithValue("$op", op);
-        cmd.Parameters.AddWithValue("$p", payloadJson);
+        using var cmd = Command("SELECT EXISTS (SELECT 1 FROM pending_ops WHERE id = $id)", ("$id", id));
+        return cmd.ExecuteScalar() is 1L;
+    }
+
+    public void DeletePending(long id) => Execute("DELETE FROM pending_ops WHERE id = $id", ("$id", id));
+
+    /// <summary>Forgets everything of the user, the changes not sent yet included.</summary>
+    public void Clear(string userId) =>
+        Execute(
+            "DELETE FROM snapshots WHERE user_id = $uid; DELETE FROM pending_ops WHERE user_id = $uid;",
+            ("$uid", userId)
+        );
+
+    private void Execute(string sql, params (string Name, object Value)[] parameters)
+    {
+        using var cmd = Command(sql, parameters);
         cmd.ExecuteNonQuery();
     }
 
-    public IReadOnlyList<(long Id, string Op, string Payload)> ReadPending()
+    private SqliteCommand Command(string sql, params (string Name, object Value)[] parameters)
     {
-        var list = new List<(long, string, string)>();
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = "SELECT id, op, payload FROM pending_ops WHERE user_id = $uid ORDER BY id";
-        cmd.Parameters.AddWithValue("$uid", _userId);
-        using var r = cmd.ExecuteReader();
-        while (r.Read()) list.Add((r.GetInt64(0), r.GetString(1), r.GetString(2)));
-        return list;
-    }
-
-    public void DeletePending(long id)
-    {
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM pending_ops WHERE id = $id";
-        cmd.Parameters.AddWithValue("$id", id);
-        cmd.ExecuteNonQuery();
-    }
-
-    public void ClearUser()
-    {
-        using var cmd = _conn.CreateCommand();
-        cmd.CommandText = "DELETE FROM items_cache WHERE user_id = $uid; DELETE FROM pending_ops WHERE user_id = $uid;";
-        cmd.Parameters.AddWithValue("$uid", _userId);
-        cmd.ExecuteNonQuery();
+        var cmd = _conn.CreateCommand();
+        cmd.CommandText = sql;
+        foreach (var (name, value) in parameters)
+            cmd.Parameters.AddWithValue(name, value);
+        return cmd;
     }
 
     public void Dispose() => _conn.Dispose();
-}
 
-public sealed record CachedItem(
-    string Id,
-    string Title,
-    string Value,
-    string Type,
-    string? CategoryId,
-    string? CategoryName);
+    private sealed record NamedData(string Id, string Name);
+
+    private sealed record ItemTagsData(string ItemId, string[] TagIds);
+}

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<local:SubPage
+    x:Class="LinkManager2.Settings.SystemPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:LinkManager2.Settings"
+    xmlns:app="using:LinkManager2"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+    <ScrollViewer>
+        <StackPanel Margin="{StaticResource AppPageMargin}" MaxWidth="{StaticResource AppPageMaxWidth}" Spacing="12">
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Button app:Text.Uid="Settings_BackToSettings" Style="{StaticResource BackButtonStyle}" Click="OnBack" />
+                <TextBlock x:Name="PageTitle" Grid.Column="1" app:Text.Uid="Settings_DeviceHeading" Style="{StaticResource PageTitleStyle}" />
+            </Grid>
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="16">
+                    <ToggleSwitch x:Name="TrayToggle" app:Text.Uid="Settings_TrayToggle" Toggled="OnTrayToggled" />
+                    <ToggleSwitch x:Name="StartupToggle" app:Text.Uid="Settings_StartupToggle" Toggled="OnStartupToggled" />
+                    <ToggleSwitch x:Name="NotificationsToggle" app:Text.Uid="Settings_NotificationsToggle" Toggled="OnNotificationsToggled" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock app:Text.Uid="Settings_HotkeyHeading" Style="{StaticResource GroupTitleStyle}" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <ToggleSwitch x:Name="HotkeyToggle" app:Text.Uid="Settings_HotkeyToggle" Toggled="OnHotkeyToggled" />
+                    <ToggleButton x:Name="HotkeyButton"
+                                  app:Text.Uid="Settings_HotkeyCaptureButton"
+                                  Click="OnHotkeyClick"
+                                  LostFocus="OnHotkeyLostFocus"
+                                  KeyDown="OnHotkeyKeyDown" />
+                </StackPanel>
+            </Border>
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
+        </StackPanel>
+    </ScrollViewer>
+</local:SubPage>

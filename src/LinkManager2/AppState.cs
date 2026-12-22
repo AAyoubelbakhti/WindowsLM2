@@ -2,41 +2,101 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net.Http;
-using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading.Tasks;
 using LinkManager2.Data;
+using Microsoft.Data.Sqlite;
 
 namespace LinkManager2;
 
+/// <summary>What the signed-in user has, shared by every page: the items with their categories and tags, and the settings.</summary>
 public sealed class AppState
 {
-    public AuthService Auth { get; }
-    public ItemsRepository Repo { get; }
-    public LocalCache Cache { get; }
-
-    public IReadOnlyList<Item> Items => _items;
-    public IReadOnlyList<Category> Categories => _categories;
-    public IReadOnlyList<Tag> Tags => _tags;
+    public AuthService Auth { get; } = new();
     public UserSettings? Settings { get; private set; }
 
-    private List<Item> _items = new();
-    private List<Category> _categories = new();
-    private List<Tag> _tags = new();
-    private Dictionary<string, HashSet<string>> _itemTags = new();
+    public IReadOnlyList<Item> Items => _store.Items;
+    public IReadOnlyList<Category> Categories => _categories;
+    public IReadOnlyList<Tag> Tags => _tags;
 
-    public bool ItemHasTag(string itemId, string tagId) =>
-        _itemTags.TryGetValue(itemId, out var set) && set.Contains(tagId);
+    /// <summary>How many changes of the user wait on this device to be sent.</summary>
+    public int PendingCount => _store.PendingCount;
+
+    /// <summary>The ids of the items with changes that wait to be sent.</summary>
+    public IReadOnlySet<string> WaitingItems() => IdsOf(_ => true);
+
+    /// <summary>The ids of the items the server does not have yet, so nothing but the list can be done with them.</summary>
+    public IReadOnlySet<string> UnsentItems() => IdsOf(change => change is InsertChange);
+
+    /// <summary>The ids of the items of the waiting changes that pass <paramref name="filter"/>; none if the disk cannot be read, as the list has to show anyway.</summary>
+    private HashSet<string> IdsOf(Func<ItemChange, bool> filter)
+    {
+        try
+        {
+            return [.. _store.Waiting().Where(filter).Select(c => c.ItemId)];
+        }
+        catch (SqliteException ex)
+        {
+            Diagnostics.Log("read waiting changes", ex);
+            return [];
+        }
+    }
+
+    /// <summary>Whether what this device kept was damaged and had to be left aside, with the changes not sent yet.</summary>
+    public bool LostCache => _cache.ReplacesDamaged;
+
+    private readonly LocalCache _cache = LocalCache.Open(
+        Path.Combine(LocalPreferences.Folder, "cache.db")
+    );
+    private readonly ItemsRepository _repo = new();
+    private readonly SessionRetry _session;
+    private readonly ItemStore _store;
+    private readonly HashSet<long> _toldRefused = [];
+    private List<Category> _categories = [];
+    private List<Tag> _tags = [];
+    private Dictionary<string, HashSet<string>> _itemTags = [];
+    private bool _deviceRegistered;
+    private int _changes;
 
     private AppState()
     {
-        Auth = new AuthService();
-        Repo = new ItemsRepository();
-        Cache = new LocalCache();
+        _session = new SessionRetry(RenewSessionAsync);
+        _store = new ItemStore(_repo, _cache, () => Auth.CurrentUser?.Id, _session);
+        _store.Settled += TellSettled;
+        Auth.SignedOut += () => SessionEnded?.Invoke();
     }
 
-    private void SyncCacheUser() => Cache.SetUser(Auth.CurrentUser?.Id);
+    /// <summary>Raised when the server no longer takes the session and gives no other, whatever was being asked.</summary>
+    public event Action? SessionEnded;
+
+    private async Task<bool> RenewSessionAsync()
+    {
+        var renewed = await Auth.TryRefreshSessionAsync();
+        if (!renewed)
+            SessionEnded?.Invoke();
+        return renewed;
+    }
+
+    /// <summary>Asks the server for something, once more with a renewed session if it no longer took the one there was.</summary>
+    public Task<T> AskAsync<T>(Func<ItemsRepository, Task<T>> request) =>
+        _session.RunAsync(() => request(RequireRepository()));
+
+    public Task AskAsync(Func<ItemsRepository, Task> request) => _session.RunAsync(() => request(RequireRepository()));
+
+    /// <summary>What asks the server, while there is someone to ask for: it would answer as to no one, with empty lists.</summary>
+    private ItemsRepository RequireRepository() => Auth.IsAuthenticated ? _repo : throw new NoSessionException();
+
+    /// <summary>Asks the website for something with the session of the user, renewed too if needed.</summary>
+    public Task<T> AskWebAsync<T>(Func<string, Task<T>> request) =>
+        _session.RunAsync(() =>
+            request(Auth.CurrentSession?.AccessToken ?? throw new NoSessionException())
+        );
+
+    public bool ItemHasTag(string itemId, string tagId) =>
+        _itemTags.TryGetValue(itemId, out var tags) && tags.Contains(tagId);
+
+    public IReadOnlyList<string> TagsOf(string itemId) =>
+        _itemTags.TryGetValue(itemId, out var tags) ? [.. tags] : [];
 
     public static (string Url, string Key) LoadConfig()
     {
@@ -57,433 +117,292 @@ public sealed class AppState
 
     public static AppState Create() => new();
 
-    public Task WaitReadyAsync() => SupabaseClientHolder.Ready;
+    public static Task WaitReadyAsync() => SupabaseClientHolder.Ready;
+
+    public Task SendWaitingAsync() => _store.FlushAsync();
+
+    /// <summary>Sends what was waiting and reads everything again.</summary>
+    public async Task SyncAsync()
+    {
+        await _store.FlushAsync();
+        await ReloadAllAsync();
+    }
 
     public async Task ReloadAllAsync()
     {
-        var itemsTask = Repo.ListAsync();
-        var catsTask = Repo.ListCategoriesAsync();
-        var tagsTask = Repo.ListTagsAsync();
-        var itemTagsTask = Repo.ListAllItemTagsAsync();
-        var settingsTask = Repo.GetSettingsAsync();
-        await Task.WhenAll(itemsTask, catsTask, tagsTask, itemTagsTask, settingsTask);
-        _items = (await itemsTask).ToList();
-        _categories = (await catsTask).ToList();
-        _tags = (await tagsTask).ToList();
-        _itemTags = BuildItemTagMap(await itemTagsTask);
-        Settings = await settingsTask;
-        SyncCacheUser();
-        Cache.ReplaceItems(_items, _categories);
-
+        await Task.WhenAll(
+            _store.ReloadAsync(),
+            ReloadCategoriesAsync(),
+            ReloadTagsAsync(),
+            ReloadSettingsAsync()
+        );
         _ = RegisterDeviceOnceAsync();
     }
 
-    private bool _deviceRegistered;
+    private async Task ReloadCategoriesAsync()
+    {
+        var user = Auth.CurrentUser?.Id;
+        var read = await ReadLatestAsync(() => AskAsync(r => r.ListCategoriesAsync()), () => _changes);
+        if (user is null || Auth.CurrentUser?.Id != user)
+            return;
+        _categories = [.. read];
+        _cache.SaveCategories(user, _categories);
+    }
 
+    /// <summary>Reads something, and again if this app made meanwhile one of the changes that <paramref name="changes"/> counts, as that answer may be from before it.</summary>
+    private static async Task<T> ReadLatestAsync<T>(Func<Task<T>> read, Func<int> changes)
+    {
+        while (true)
+        {
+            var seen = changes();
+            var answer = await read();
+            if (seen == changes())
+                return answer;
+        }
+    }
+
+    public Task ReloadItemsAsync() => _store.ReloadAsync();
+
+    public async Task ReloadTagsAsync()
+    {
+        var user = Auth.CurrentUser?.Id;
+        var ((tags, itemTags), sent) = await _store.ReadAsync(() => ReadLatestAsync(ReadTagsAsync, () => _changes));
+        if (user is null || Auth.CurrentUser?.Id != user)
+            return;
+        _tags = [.. tags];
+        _itemTags = itemTags
+            .GroupBy(t => t.ItemId, t => t.TagId)
+            .ToDictionary(g => g.Key, g => g.ToHashSet());
+        ShowTagsOf(sent.Concat(_store.Waiting()));
+        _cache.SaveTags(user, _tags);
+        _cache.SaveItemTags(user, _itemTags);
+    }
+
+    private async Task<(IReadOnlyList<Tag>, IReadOnlyList<ItemTag>)> ReadTagsAsync()
+    {
+        var tags = AskAsync(r => r.ListTagsAsync());
+        var itemTags = AskAsync(r => r.ListAllItemTagsAsync());
+        await Task.WhenAll(tags, itemTags);
+        return (await tags, await itemTags);
+    }
+
+    /// <summary>Gives the items added in <paramref name="changes"/> their tags, which the server may not have yet.</summary>
+    private void ShowTagsOf(IEnumerable<ItemChange> changes)
+    {
+        foreach (var added in changes.OfType<InsertChange>().Where(c => c.TagIds.Count > 0))
+            _itemTags[added.ItemId] = [.. added.TagIds];
+    }
+
+    public async Task ReloadSettingsAsync()
+    {
+        var user = Auth.CurrentUser?.Id;
+        var settings = await ReadLatestAsync(() => AskAsync(r => r.GetSettingsAsync()), () => _changes);
+        if (Auth.CurrentUser?.Id == user)
+            Settings = settings;
+    }
+
+    /// <summary>Creates a category, which every list to choose from has from then on.</summary>
+    public async Task<Category> AddCategoryAsync(string name)
+    {
+        var user = Auth.CurrentUser?.Id;
+        var added = await AskAsync(r => r.AddCategoryAsync(name));
+        if (Auth.CurrentUser?.Id != user)
+            return added;
+        _changes++;
+        _categories =
+        [
+            .. _categories
+                .Where(c => c.Id != added.Id)
+                .Append(added)
+                .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase),
+        ];
+        return added;
+    }
+
+    /// <summary>Creates a tag, which every list to choose from has from then on.</summary>
+    public async Task<Tag> AddTagAsync(string name)
+    {
+        var user = Auth.CurrentUser?.Id;
+        var added = await AskAsync(r => r.AddTagAsync(name));
+        if (Auth.CurrentUser?.Id != user)
+            return added;
+        _changes++;
+        _tags =
+        [
+            .. _tags
+                .Where(t => t.Id != added.Id)
+                .Append(added)
+                .OrderBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase),
+        ];
+        return added;
+    }
+
+    /// <summary>Saves one of the settings of the account over those it has then, which are the ones known from then on. One made of several goes over those it names alone.</summary>
+    public async Task SaveSettingAsync(string key, object value)
+    {
+        var user = Auth.CurrentUser?.Id;
+        var saved = await AskAsync(r =>
+            r.SaveSettingsPatchAsync(new Dictionary<string, object?> { [key] = value })
+        );
+        if (Auth.CurrentUser?.Id != user)
+            return;
+        _changes++;
+        Settings = saved;
+    }
+
+    /// <summary>Tells the server of this device, and that the app is in use today, once per account and run.</summary>
     private async Task RegisterDeviceOnceAsync()
     {
-        if (_deviceRegistered)
+        if (_deviceRegistered || Auth.CurrentUser?.Id is not { } user)
             return;
         _deviceRegistered = true;
         _ = Auth.NoteVisitAsync();
         try
         {
-            var name = Environment.MachineName;
-            if (string.IsNullOrWhiteSpace(name))
-                name = "Windows";
-            await Repo.RegisterDeviceAsync(LocalPreferences.GetOrCreateDeviceId(), name);
+            await _repo.RegisterDeviceAsync(
+                LocalPreferences.DeviceIdFor(user),
+                Environment.MachineName
+            );
         }
-        catch
+        catch (Exception ex)
         {
+            Diagnostics.Log("register-device", ex);
             _deviceRegistered = false;
         }
     }
 
-    private static Dictionary<string, HashSet<string>> BuildItemTagMap(IReadOnlyList<ItemTag> rows)
-    {
-        var map = new Dictionary<string, HashSet<string>>();
-        foreach (var r in rows)
-        {
-            if (!map.TryGetValue(r.ItemId, out var set))
-                map[r.ItemId] = set = new HashSet<string>();
-            set.Add(r.TagId);
-        }
-        return map;
-    }
-
-    public async Task ReloadItemsAsync()
-    {
-        _items = (await Repo.ListAsync()).ToList();
-        SyncCacheUser();
-        Cache.ReplaceItems(_items, _categories);
-    }
-
-    public enum AddResult
-    {
-        Added,
-        QueuedOffline,
-    }
-
-    /// <summary>Outcome of a mutating item operation: applied online or queued for later flush.</summary>
-    public enum OpResult
-    {
-        Done,
-        QueuedOffline,
-    }
-
-    public async Task<AddResult> AddItemAsync(
-        string title,
-        string value,
-        string type,
-        string? categoryId,
-        IReadOnlyList<string>? tagIds = null,
-        string? description = null
+    /// <summary>Adds an item with its tags and returns it as it was added.</summary>
+    public async Task<(ItemData Item, WriteOutcome Outcome)> AddItemAsync(
+        ItemFields fields,
+        IReadOnlyList<string> tagIds
     )
     {
-        try
-        {
-            var item = await Repo.AddAsync(title, value, type, categoryId, description);
-            if (tagIds is { Count: > 0 })
-                await Repo.SetItemTagsAsync(item.Id, tagIds);
-            await ReloadItemsAsync();
-            return AddResult.Added;
-        }
-        catch (Exception ex) when (IsRetryable(ex))
-        {
-            SyncCacheUser();
-            Cache.EnqueuePending(
-                "add",
-                JsonSerializer.Serialize(
-                    new PendingAdd(title, value, type, categoryId, tagIds?.ToList(), description)
-                )
-            );
-            return AddResult.QueuedOffline;
-        }
+        var item = ItemData.New(fields);
+        return (item, await ApplyAsync([new InsertChange(item, tagIds)]));
     }
 
-    /// <summary>Hard-deletes an item; queues the delete offline if the network is unavailable. Idempotent on replay.</summary>
-    public async Task<OpResult> DeleteItemAsync(string id)
-    {
-        try
-        {
-            await Repo.DeleteAsync(id);
-            await ReloadItemsAsync();
-            return OpResult.Done;
-        }
-        catch (Exception ex) when (IsRetryable(ex))
-        {
-            SyncCacheUser();
-            Cache.EnqueuePending("delete", JsonSerializer.Serialize(new PendingDelete(id)));
-            _items.RemoveAll(i => i.Id == id);
-            Cache.ReplaceItems(_items, _categories);
-            return OpResult.QueuedOffline;
-        }
-    }
+    public Task<WriteOutcome> UpdateItemAsync(string id, ItemFields fields) =>
+        _store.ApplyAsync(new UpdateChange(id, fields));
 
-    /// <summary>Archives or unarchives an item; queues offline when the network is unavailable. Idempotent on replay.</summary>
-    public async Task<OpResult> ArchiveItemAsync(string id, bool archived)
+    /// <summary>Makes the <paramref name="changes"/> of an action on the list, or those that undo it.</summary>
+    public async Task<WriteOutcome> ApplyAsync(IReadOnlyList<ItemChange> changes)
     {
-        try
-        {
-            await Repo.ArchiveAsync(id, archived);
-            await ReloadItemsAsync();
-            return OpResult.Done;
-        }
-        catch (Exception ex) when (IsRetryable(ex))
-        {
-            SyncCacheUser();
-            Cache.EnqueuePending(
-                "archive",
-                JsonSerializer.Serialize(new PendingArchive(id, archived))
-            );
-            if (archived)
-            {
-                _items.RemoveAll(i => i.Id == id);
-                Cache.ReplaceItems(_items, _categories);
-            }
-            return OpResult.QueuedOffline;
-        }
-    }
-
-    /// <summary>Sets an item's favorite flag; queues offline when the network is unavailable. Idempotent on replay.</summary>
-    public async Task<OpResult> SetFavoriteAsync(string id, bool isFavorite)
-    {
-        try
-        {
-            await Repo.ToggleFavoriteAsync(id, isFavorite);
-            await ReloadItemsAsync();
-            return OpResult.Done;
-        }
-        catch (Exception ex) when (IsRetryable(ex))
-        {
-            SyncCacheUser();
-            Cache.EnqueuePending(
-                "favorite",
-                JsonSerializer.Serialize(new PendingFavorite(id, isFavorite))
-            );
-            return OpResult.QueuedOffline;
-        }
+        var user = Auth.CurrentUser?.Id;
+        var outcome = await _store.ApplyAsync(changes);
+        if (Auth.CurrentUser?.Id == user)
+            ShowTagsOf(changes);
+        return outcome;
     }
 
     /// <summary>
-    /// Updates an item's core fields; queues offline when the network is unavailable. Replay is a
-    /// full field overwrite (last-write-wins, matching the project sync policy): a value edited
-    /// elsewhere while offline is overwritten on flush rather than three-way merged.
+    /// Makes <paramref name="changes"/> that no one is there to correct, as adding the items of a file or bringing back one
+    /// deleted: a taken title gets a number and a category that is gone is left out. What cannot go now waits on this
+    /// device. Returns what the user should know of it, if anything.
     /// </summary>
-    public async Task<OpResult> UpdateItemAsync(
-        string id,
-        string title,
-        string value,
-        string type,
-        string? categoryId,
-        string? description
-    )
+    public async Task<string> SettleAsync(IReadOnlyList<ItemChange> changes)
     {
-        try
-        {
-            await Repo.UpdateAsync(id, title, value, type, categoryId, description);
-            await ReloadItemsAsync();
-            return OpResult.Done;
-        }
-        catch (Exception ex) when (IsRetryable(ex))
-        {
-            SyncCacheUser();
-            Cache.EnqueuePending(
-                "update",
-                JsonSerializer.Serialize(
-                    new PendingUpdate(id, title, value, type, categoryId, description)
-                )
+        var user = Auth.CurrentUser?.Id;
+        var report = await _store.SettleAsync(changes);
+        if (Auth.CurrentUser?.Id == user)
+            ShowTagsOf(changes);
+        return string.Join(' ', Surprises(report).Select(s => s.Text));
+    }
+
+    /// <summary>Tells what became of the changes that were waiting.</summary>
+    private void TellSettled(SyncReport report)
+    {
+        foreach (var (titleKey, text) in Surprises(report))
+            Notifications.Show(Strings.Get(titleKey), text);
+        if (report.Sent > 0)
+            Notifications.Show(
+                Strings.Get("State_SyncedTitle"),
+                Strings.Count("State_SyncedOne", "State_SyncedMany", report.Sent)
             );
-            return OpResult.QueuedOffline;
-        }
     }
 
-    private readonly SemaphoreSlim _flushGate = new(1, 1);
-
-    public async Task FlushPendingAsync()
+    /// <summary>What did not go as asked, with the text of its title. A change the server keeps refusing is told once, though it is tried again each time.</summary>
+    private IEnumerable<(string TitleKey, string Text)> Surprises(SyncReport report)
     {
-        if (!await _flushGate.WaitAsync(0))
-            return;
+        foreach (var title in report.Renamed)
+            yield return ("State_RenamedTitle", Strings.Format("State_Renamed", title));
+        if (report.Gone > 0)
+            yield return ("State_GoneTitle", Strings.Count("State_GoneOne", "State_GoneMany", report.Gone));
+        var refused = report.Refused.Count(p => _toldRefused.Add(p.Id));
+        if (refused > 0)
+            yield return ("State_RefusedTitle", Strings.Count("State_RefusedOne", "State_RefusedMany", refused));
+    }
+
+    /// <summary>Shows the copy on this device until the server answers, if it can be read.</summary>
+    public void LoadCached()
+    {
         try
         {
-            SyncCacheUser();
-            var pending = Cache.ReadPending();
-            if (pending.Count == 0)
-                return;
-            var flushedCount = 0;
-            var droppedCount = 0;
-            var brokeOffline = false;
-            foreach (var (id, op, payload) in pending)
-            {
-                try
-                {
-                    await ReplayPendingAsync(op, payload);
-                    Cache.DeletePending(id);
-                    flushedCount++;
-                }
-                catch (Exception ex) when (IsRetryable(ex) || AuthService.IsAuthExpired(ex))
-                {
-                    brokeOffline = true;
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    Diagnostics.Log($"flush-pending drop op {id}", ex);
-                    Cache.DeletePending(id);
-                    droppedCount++;
-                }
-            }
-
-            if (droppedCount > 0)
-            {
-                Notifications.Show(
-                    Strings.Get("State_DroppedTitle"),
-                    droppedCount == 1
-                        ? Strings.Get("State_DroppedOne")
-                        : Strings.Format("State_DroppedMany", droppedCount)
-                );
-            }
-            if (flushedCount > 0 && !brokeOffline)
-            {
-                await ReloadItemsAsync();
-                Notifications.Show(
-                    Strings.Get("State_SyncedTitle"),
-                    flushedCount == 1
-                        ? Strings.Get("State_SyncedOne")
-                        : Strings.Format("State_SyncedMany", flushedCount)
-                );
-            }
+            if (Auth.CurrentUser?.Id is { } user)
+                LoadCached(user);
         }
-        finally
+        catch (SqliteException ex)
         {
-            _flushGate.Release();
+            Diagnostics.Log("load cached", ex);
         }
     }
+
+    private void LoadCached(string user)
+    {
+        _store.LoadCached();
+        if (_categories.Count == 0)
+            _categories = _cache.LoadCategories(user);
+        if (_tags.Count > 0)
+            return;
+        _tags = _cache.LoadTags(user);
+        _itemTags = _cache.LoadItemTags(user);
+        ShowTagsOf(_store.Waiting());
+    }
+
+    /// <summary>Whether the user is signing out, which ends whatever was being asked for them.</summary>
+    public bool Leaving { get; private set; }
 
     /// <summary>
-    /// Re-applies one queued operation against the server. Unknown op types are logged and treated
-    /// as non-retryable (dropped by the caller) so a corrupt or future entry can't wedge the queue.
+    /// Signs out on this device alone, or after the account was deleted, and forgets what it kept of the user, the
+    /// changes not sent yet included.
     /// </summary>
-    private async Task ReplayPendingAsync(string op, string payload)
+    public async Task LeaveAsync()
     {
-        switch (op)
-        {
-            case "add":
-            {
-                var p = JsonSerializer.Deserialize<PendingAdd>(payload)!;
-                var added = await Repo.AddAsync(
-                    p.Title,
-                    p.Value,
-                    p.Type,
-                    p.CategoryId,
-                    p.Description
-                );
-                if (p.TagIds is { Count: > 0 })
-                    await Repo.SetItemTagsAsync(added.Id, p.TagIds);
-                break;
-            }
-            case "delete":
-            {
-                var p = JsonSerializer.Deserialize<PendingDelete>(payload)!;
-                await Repo.DeleteAsync(p.Id);
-                break;
-            }
-            case "archive":
-            {
-                var p = JsonSerializer.Deserialize<PendingArchive>(payload)!;
-                await Repo.ArchiveAsync(p.Id, p.Archived);
-                break;
-            }
-            case "favorite":
-            {
-                var p = JsonSerializer.Deserialize<PendingFavorite>(payload)!;
-                await Repo.ToggleFavoriteAsync(p.Id, p.IsFavorite);
-                break;
-            }
-            case "update":
-            {
-                var p = JsonSerializer.Deserialize<PendingUpdate>(payload)!;
-                await Repo.UpdateAsync(p.Id, p.Title, p.Value, p.Type, p.CategoryId, p.Description);
-                break;
-            }
-            default:
-                throw new InvalidOperationException($"Unknown pending op '{op}'.");
-        }
-    }
-
-    private static bool IsRetryable(Exception? ex)
-    {
-        for (var cur = ex; cur is not null; cur = cur.InnerException)
-        {
-            if (
-                cur
-                is HttpRequestException
-                    or TaskCanceledException
-                    or SocketException
-                    or IOException
-            )
-                return true;
-            if (
-                cur is Supabase.Postgrest.Exceptions.PostgrestException pex
-                && IsRetryableStatus(pex.StatusCode)
-            )
-                return true;
-        }
-        return false;
-    }
-
-    private static bool IsRetryableStatus(int code) =>
-        code switch
-        {
-            0 => true,
-            408 => true,
-            429 => true,
-            >= 500 and < 600 => true,
-            _ => false,
-        };
-
-    private sealed record PendingAdd(
-        string Title,
-        string Value,
-        string Type,
-        string? CategoryId,
-        List<string>? TagIds = null,
-        string? Description = null
-    );
-
-    private sealed record PendingDelete(string Id);
-
-    private sealed record PendingArchive(string Id, bool Archived);
-
-    private sealed record PendingFavorite(string Id, bool IsFavorite);
-
-    private sealed record PendingUpdate(
-        string Id,
-        string Title,
-        string Value,
-        string Type,
-        string? CategoryId,
-        string? Description
-    );
-
-    public async Task ReloadTagsAsync()
-    {
-        var tagsTask = Repo.ListTagsAsync();
-        var itemTagsTask = Repo.ListAllItemTagsAsync();
-        await Task.WhenAll(tagsTask, itemTagsTask);
-        _tags = (await tagsTask).ToList();
-        _itemTags = BuildItemTagMap(await itemTagsTask);
-    }
-
-    public async Task ReloadSettingsAsync()
-    {
-        Settings = await Repo.GetSettingsAsync();
-    }
-
-    public void LoadCachedItems()
-    {
-        SyncCacheUser();
-        var cached = Cache.LoadItems();
-        if (cached.Count == 0)
-            return;
-        _items = cached
-            .Select(c => new Item
-            {
-                Id = c.Id,
-                Title = c.Title,
-                Value = c.Value,
-                Type = c.Type,
-                CategoryId = c.CategoryId,
-            })
-            .ToList();
-        _categories = cached
-            .Where(c => c.CategoryId is not null && c.CategoryName is not null)
-            .GroupBy(c => c.CategoryId!)
-            .Select(g => new Category { Id = g.Key, Name = g.First().CategoryName! })
-            .ToList();
-    }
-
-    public void ClearLocalCacheForCurrentUser()
-    {
-        SyncCacheUser();
+        Leaving = true;
+        var user = Auth.CurrentUser?.Id;
         try
         {
-            Cache.ClearUser();
+            await RealtimeSync.StopAsync();
+            await Auth.SignOutAsync();
         }
         catch (Exception ex)
         {
-            Diagnostics.Log("cache clear on sign-out", ex);
+            Diagnostics.Log("sign-out", ex);
         }
+        try
+        {
+            if (user is not null)
+                _cache.Clear(user);
+        }
+        catch (Exception ex)
+        {
+            Diagnostics.Log("clear cache", ex);
+        }
+        Clear();
+        Leaving = false;
     }
 
+    /// <summary>Forgets what is in memory of the user, whose changes not sent yet stay on this device for when they come back.</summary>
     public void Clear()
     {
-        _items.Clear();
-        _categories.Clear();
-        _tags.Clear();
-        _itemTags.Clear();
+        _store.Clear();
+        _categories = [];
+        _tags = [];
+        _itemTags = [];
         Settings = null;
+        _deviceRegistered = false;
     }
+
+    public void Close() => _cache.Dispose();
 
     /// <summary>Reads Supabase config from a settings file, returning empties on any read/parse
     /// failure so the caller falls back to other sources (and ultimately a visible bootstrap error).</summary>

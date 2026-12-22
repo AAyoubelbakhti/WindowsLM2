@@ -8,120 +8,46 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled">
-        <Grid Padding="0,32,0,32">
-            <StackPanel Width="380"
-                        HorizontalAlignment="Center"
-                        Spacing="14"
-                        Padding="24">
+    <ScrollViewer>
+        <StackPanel Width="400" Margin="0,24" HorizontalAlignment="Center" Spacing="16">
+            <StackPanel Spacing="4">
+                <TextBlock local:Text.Uid="Login_Title" Style="{StaticResource PageTitleStyle}" IsTabStop="False" />
+                <TextBlock local:Text.Uid="Login_SubtitleText" Style="{StaticResource SecondaryTextStyle}" />
+            </StackPanel>
 
-                <StackPanel Spacing="4">
-                    <TextBlock local:Text.Uid="Login_Title"
-                               FontSize="28"
-                               FontWeight="SemiBold"
-                               AutomationProperties.HeadingLevel="Level1" />
-                    <TextBlock x:Name="SubtitleText"
-                               local:Text.Uid="Login_SubtitleText"
-                               Opacity="0.7"
-                               TextWrapping="Wrap" />
-                </StackPanel>
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
 
-                <InfoBar x:Name="ErrorBar"
-                         IsOpen="False"
-                         Severity="Error"
-                         IsClosable="True"
-                         AutomationProperties.LiveSetting="Assertive" />
-
-                <InfoBar x:Name="InfoBarMsg"
-                         IsOpen="False"
-                         Severity="Success"
-                         IsClosable="True"
-                         AutomationProperties.LiveSetting="Polite" />
-
-                <StackPanel Spacing="6">
-                    <TextBlock local:Text.Uid="Login_ModeLabel" Opacity="0.7" FontSize="12" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <RadioButton x:Name="SignInMode"
-                                     local:Text.Uid="Login_SignInMode"
-                                     IsChecked="True"
-                                     GroupName="AuthMode"
-                                     Checked="OnModeChanged" />
-                        <RadioButton x:Name="SignUpMode"
-                                     local:Text.Uid="Login_SignUpMode"
-                                     GroupName="AuthMode"
-                                     Checked="OnModeChanged" />
-                    </StackPanel>
-                </StackPanel>
-
-                <TextBox x:Name="EmailBox"
-                         local:Text.Uid="Login_EmailBox"
-                         InputScope="EmailSmtpAddress" />
-
-                <PasswordBox x:Name="PasswordBox"
-                             local:Text.Uid="Login_PasswordBox" />
-
-                <Grid ColumnSpacing="8">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="16">
+                    <RadioButtons x:Name="ModeRadios" local:Text.Uid="Login_ModeRadios" MaxColumns="2" SelectedIndex="0" SelectionChanged="OnModeChanged">
+                        <RadioButton local:Text.Uid="Login_SignInMode" />
+                        <RadioButton x:Name="SignUpMode" local:Text.Uid="Login_SignUpMode" />
+                    </RadioButtons>
+                    <TextBox x:Name="EmailBox" local:Text.Uid="Login_EmailBox" InputScope="EmailSmtpAddress" />
+                    <PasswordBox x:Name="PasswordBox" local:Text.Uid="Login_PasswordBox" />
                     <Button x:Name="SubmitButton"
                             local:Text.Uid="Login_SubmitButton"
-                            Grid.Column="0"
                             Style="{StaticResource AccentButtonStyle}"
                             HorizontalAlignment="Stretch"
                             Click="OnSubmit" />
-                    <ProgressRing x:Name="BusyRing"
-                                  local:Text.Uid="Login_BusyRing"
-                                  Grid.Column="1"
-                                  Width="20" Height="20"
-                                  IsActive="False"
-                                  Visibility="Collapsed"
-                                  VerticalAlignment="Center" />
-                </Grid>
-
-                <HyperlinkButton x:Name="ForgotButton"
-                                 local:Text.Uid="Login_ForgotButton"
-                                 Padding="0,4"
-                                 Click="OnForgotPassword" />
-
-                <Expander x:Name="OtherMethodsExpander"
-                          local:Text.Uid="Login_OtherMethodsExpander"
-                          HorizontalAlignment="Stretch"
-                          HorizontalContentAlignment="Stretch">
-                    <StackPanel Spacing="10">
-                        <TextBlock local:Text.Uid="Login_OtherMethodsNote"
-                                   TextWrapping="Wrap"
-                                   Opacity="0.7"
-                                   FontSize="12" />
-                        <Button x:Name="GitHubButton"
-                                local:Text.Uid="Login_GitHubButton"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                Click="OnGitHubSignIn" />
-                        <Button x:Name="DiscordButton"
-                                local:Text.Uid="Login_DiscordButton"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Center"
-                                Click="OnDiscordSignIn" />
-                    </StackPanel>
-                </Expander>
-
-                <StackPanel Spacing="2" Margin="0,8,0,0">
-                    <HyperlinkButton x:Name="SignUpWebButton"
-                                     local:Text.Uid="Login_SignUpWebButton"
-                                     HorizontalAlignment="Center"
-                                     Padding="0,4"
-                                     Click="OnSignUpWeb" />
-                    <TextBlock local:Text.Uid="Login_SignUpWebNote"
-                               TextWrapping="Wrap"
-                               Opacity="0.55"
-                               FontSize="12"
-                               HorizontalAlignment="Center"
-                               TextAlignment="Center" />
+                    <HyperlinkButton local:Text.Uid="Login_ForgotButton" Click="OnForgotPassword" />
                 </StackPanel>
+            </Border>
+
+            <TextBlock local:Text.Uid="Login_OtherMethodsHeading" Style="{StaticResource GroupTitleStyle}" />
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel Spacing="12">
+                    <TextBlock local:Text.Uid="Login_OtherMethodsNote" Style="{StaticResource SecondaryTextStyle}" />
+                    <Button local:Text.Uid="Login_GitHubButton" HorizontalAlignment="Stretch" Click="OnGitHubSignIn" />
+                    <Button local:Text.Uid="Login_DiscordButton" HorizontalAlignment="Stretch" Click="OnDiscordSignIn" />
+                    <Button x:Name="CancelButton" local:Text.Uid="Login_CancelButton" HorizontalAlignment="Stretch" Visibility="Collapsed" Click="OnCancelWebSignIn" />
+                </StackPanel>
+            </Border>
+
+            <StackPanel Spacing="4">
+                <HyperlinkButton local:Text.Uid="Login_SignUpWebButton" Click="OnSignUpWeb" />
+                <HyperlinkButton local:Text.Uid="Settings_PrivacyLink" NavigateUri="https://lm.aelbak.dev/privacidad" />
             </StackPanel>
-        </Grid>
+        </StackPanel>
     </ScrollViewer>
 </Page>

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 
 namespace LinkManager2.Data;
 
+/// <summary>Signs in through the browser: it opens the web of LinkManager, waits for it to come back to this device alone, and takes the session with a code that only works with the secret kept here.</summary>
 internal static class OAuthListener
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
@@ -24,7 +25,7 @@ internal static class OAuthListener
         var port = GetFreePort();
         var redirect = $"http://127.0.0.1:{port}/auth-callback";
 
-        using var listener = new HttpListener();
+        using var listener = new HttpListener { IgnoreWriteExceptions = true };
         listener.Prefixes.Add($"http://127.0.0.1:{port}/");
         listener.Start();
 
@@ -52,47 +53,8 @@ internal static class OAuthListener
         using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         linkedCts.CancelAfter(Timeout);
 
-        HttpListenerContext ctx;
-        while (true)
-        {
-            try
-            {
-                var ctxTask = listener.GetContextAsync();
-                var doneTask = await Task.WhenAny(
-                    ctxTask,
-                    Task.Delay(Timeout.Add(TimeSpan.FromSeconds(5)), linkedCts.Token)
-                );
-                if (doneTask != ctxTask)
-                {
-                    listener.Stop();
-                    return false;
-                }
-                ctx = await ctxTask;
-            }
-            catch (OperationCanceledException)
-            {
-                listener.Stop();
-                return false;
-            }
-
-            if (
-                ctx.Request.HttpMethod == "GET"
-                && string.Equals(
-                    ctx.Request.Url?.AbsolutePath,
-                    "/auth-callback",
-                    StringComparison.Ordinal
-                )
-            )
-            {
-                break;
-            }
-            try
-            {
-                ctx.Response.StatusCode = 404;
-                ctx.Response.Close();
-            }
-            catch { }
-        }
+        if (await WaitForCallbackAsync(listener, linkedCts.Token) is not { } ctx)
+            return false;
 
         var appCode = ctx.Request.QueryString["code"];
         var returnedState = ctx.Request.QueryString["state"];
@@ -123,6 +85,28 @@ internal static class OAuthListener
             return false;
         await auth.SetSessionFromTokensAsync(access!, refresh!);
         return auth.IsAuthenticated;
+    }
+
+    /// <summary>The browser coming back, or null once <paramref name="ct"/> says to stop waiting for it.</summary>
+    private static async Task<HttpListenerContext?> WaitForCallbackAsync(HttpListener listener, CancellationToken ct)
+    {
+        using var stop = ct.Register(listener.Stop);
+        while (true)
+        {
+            HttpListenerContext context;
+            try
+            {
+                context = await listener.GetContextAsync();
+            }
+            catch (Exception) when (ct.IsCancellationRequested)
+            {
+                return null;
+            }
+            if (context.Request is { HttpMethod: "GET", Url.AbsolutePath: "/auth-callback" })
+                return context;
+            context.Response.StatusCode = (int)HttpStatusCode.NotFound;
+            context.Response.Close();
+        }
     }
 
     private static readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(15) };

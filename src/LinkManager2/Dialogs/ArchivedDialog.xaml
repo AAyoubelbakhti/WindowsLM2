@@ -8,7 +8,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
     local:Text.Uid="Archived_Dialog">
-    <Grid Width="460" Height="500" RowSpacing="10">
+    <Grid Width="460" MaxHeight="500" RowSpacing="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
@@ -24,7 +24,7 @@
                 <DataTemplate>
                     <StackPanel>
                         <TextBlock Text="{Binding Title}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Value}" Opacity="0.7" FontSize="12"
+                        <TextBlock Text="{Binding Value}" Style="{StaticResource CaptionStyle}"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </DataTemplate>
@@ -51,6 +51,7 @@
                         <StackPanel Spacing="8" MaxWidth="260">
                             <TextBlock x:Name="DeleteConfirmText" TextWrapping="Wrap" />
                             <Button local:Text.Uid="Archived_ConfirmDeleteButton"
+                                    AutomationProperties.HelpText="{x:Bind DeleteConfirmText.Text, Mode=OneWay}"
                                     Style="{StaticResource AccentButtonStyle}"
                                     Click="OnDeleteConfirmClick"
                                     HorizontalAlignment="Stretch" />
@@ -63,7 +64,6 @@
         <InfoBar Grid.Row="2"
                  x:Name="StatusBar"
                  IsOpen="False"
-                 IsClosable="False"
-                 AutomationProperties.LiveSetting="Polite" />
+                 IsClosable="False" />
     </Grid>
 </ContentDialog>

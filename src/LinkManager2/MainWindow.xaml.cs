@@ -11,17 +11,21 @@ using WinRT.Interop;
 
 namespace LinkManager2;
 
+/// <summary>The window: its place on screen, its look, the tray icon, the global shortcut and the way out of the app.</summary>
 public sealed partial class MainWindow : Window
 {
     public Frame RootFrame => RootFrameControl;
 
-    public XamlRoot? ContentXamlRoot => RootFrameControl.XamlRoot;
 
     public RelayCommand ShowFromTrayCommand { get; }
     public RelayCommand ExitCommand { get; }
     public RelayCommand AddLinkCommand { get; }
     public RelayCommand SaveClipboardCommand { get; }
     public RelayCommand SearchCommand { get; }
+
+    private const double MinWidth = 520;
+    private const double MinHeight = 400;
+    private const double DefaultDpi = 96;
 
     public string? HotkeyWarning { get; private set; }
 
@@ -31,7 +35,7 @@ public sealed partial class MainWindow : Window
     private bool _restartRequested;
     private bool _tornDown;
     private bool _hooksInstalled;
-    private bool _active;
+    private bool _startupNoticesTold;
     private LocalPreferences _prefs;
     private Windows.Graphics.RectInt32? _lastNormalBounds;
 
@@ -58,6 +62,7 @@ public sealed partial class MainWindow : Window
         AppWindow.SetIcon("Assets/AppIcon.ico");
         ApplyBackdrop();
         ApplyTheme();
+        KeepUsableSize();
         RestoreWindowBounds();
 
         Activated += OnActivated;
@@ -65,6 +70,16 @@ public sealed partial class MainWindow : Window
         Closed += OnClosed;
         AppWindow.Closing += OnAppWindowClosing;
         AppWindow.Changed += OnAppWindowChanged;
+    }
+
+    /// <summary>Keeps the window from getting smaller than its dialogs, whatever the scale of the display.</summary>
+    private void KeepUsableSize()
+    {
+        if (AppWindow.Presenter is not Microsoft.UI.Windowing.OverlappedPresenter presenter)
+            return;
+        var scale = GetDpiForWindow(WindowNative.GetWindowHandle(this)) / DefaultDpi;
+        presenter.PreferredMinimumWidth = (int)(MinWidth * scale);
+        presenter.PreferredMinimumHeight = (int)(MinHeight * scale);
     }
 
     /// <summary>
@@ -75,8 +90,6 @@ public sealed partial class MainWindow : Window
     private void RestoreWindowBounds()
     {
         if (_prefs.WindowWidth is not int w || _prefs.WindowHeight is not int h)
-            return;
-        if (w < 320 || h < 240)
             return;
 
         if (_prefs.WindowX is int x && _prefs.WindowY is int y)
@@ -230,16 +243,15 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    public void NavigateTo(Type pageType, object? parameter = null)
+    /// <summary>Puts the background of Windows behind the warm colors, or those alone.</summary>
+    private void ApplyBackdrop()
     {
-        RootFrameControl.Navigate(pageType, parameter, new EntranceNavigationTransitionInfo());
-        RootFrameControl.BackStack.Clear();
+        SystemBackdrop = _prefs.MicaBackdrop ? new MicaBackdrop() : null;
+        PlainBackground.Visibility = _prefs.MicaBackdrop ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    public void ApplyBackdrop() => SystemBackdrop = _prefs.MicaBackdrop ? new MicaBackdrop() : null;
-
     /// <summary>Applies the saved theme preference to the root element. "system" clears the override so Windows decides.</summary>
-    public void ApplyTheme() =>
+    private void ApplyTheme() =>
         RootGrid.RequestedTheme = _prefs.Theme switch
         {
             "light" => ElementTheme.Light,
@@ -256,23 +268,22 @@ public sealed partial class MainWindow : Window
             )
             : Strings.Get("Window_Title");
 
-    public void ReloadPreferences()
+    /// <summary>Changes a preference of this device, keeps it and applies it at once.</summary>
+    public void ChangePreferences(Action<LocalPreferences> change)
     {
-        _prefs = LocalPreferences.Load();
+        var preferences = LocalPreferences.Load();
+        change(preferences);
+        preferences.Save();
+        _prefs = preferences;
         UpdateTrayToolTip();
         ApplyBackdrop();
         ApplyTheme();
+        if (!_hooksInstalled)
+            return;
+        SetTrayVisible(_prefs.MinimizeToTrayOnClose);
+        UninstallHotkey();
         if (_prefs.GlobalHotkeyEnabled)
-        {
-            UninstallHotkey();
             InstallHotkey();
-        }
-        else if (_hotkey is not null)
-        {
-            UninstallHotkey();
-        }
-        if (_hooksInstalled)
-            SetTrayVisible(_prefs.MinimizeToTrayOnClose);
     }
 
     public void InstallSystemHooks()
@@ -291,11 +302,13 @@ public sealed partial class MainWindow : Window
         UninstallHotkey();
     }
 
-    /// <summary>Keeps whether this is the active window, the only one a screen reader speaks for.</summary>
+    /// <summary>Whether the user is in the window, where the screen reader says what it tells.</summary>
+    public bool IsActive { get; private set; }
+
     private void OnActivated(object sender, WindowActivatedEventArgs args)
     {
-        _active = args.WindowActivationState != WindowActivationState.Deactivated;
-        TellRemovedTranslation();
+        IsActive = args.WindowActivationState != WindowActivationState.Deactivated;
+        TellStartupNotices();
     }
 
     private void OnNavigated(object sender, NavigationEventArgs args)
@@ -307,27 +320,35 @@ public sealed partial class MainWindow : Window
     private void OnMainPageLoaded(object sender, RoutedEventArgs args)
     {
         ((MainPage)sender).Loaded -= OnMainPageLoaded;
-        TellRemovedTranslation();
+        TellStartupNotices();
     }
 
-    /// <summary>Once the main page is loaded and the window active, says that an update removed the loaded
-    /// translation, if it did, which forgets it only then. It goes in the window's own status line, as the startup
-    /// messages of the main page would overwrite it in theirs before it is heard.</summary>
-    private void TellRemovedTranslation()
+    /// <summary>
+    /// Once the main page is loaded and the window active, says what this start changed without being asked: that the
+    /// data of this device were damaged, or that an update removed the loaded translation, which it forgets only then. It
+    /// goes in the window's own status line, as the startup messages of the main page would overwrite it in theirs
+    /// before it is heard.
+    /// </summary>
+    private void TellStartupNotices()
     {
-        if (!_active || RootFrameControl.Content is not MainPage { IsLoaded: true })
+        if (_startupNoticesTold || !IsActive || RootFrameControl.Content is not MainPage { IsLoaded: true })
             return;
-        Activated -= OnActivated;
+        _startupNoticesTold = true;
         RootFrameControl.Navigated -= OnNavigated;
+        var notices = new List<string>();
+        if (App.State.LostCache)
+            notices.Add(Strings.Get("Startup_CacheLost"));
         if (LoadedTranslation.TakeRemovedNotice())
-            ShowWindowStatus(Strings.Get("Main_TranslationRemovedOnUpdate"));
+            notices.Add(Strings.Get("Main_TranslationRemovedOnUpdate"));
+        if (notices.Count > 0)
+            ShowWindowStatus(string.Join(' ', notices));
     }
 
     public void SetStatus(string text)
     {
-        if (RootFrameControl.Content is MainPage mp)
+        if (RootFrameControl.Content is MainPage { IsLoaded: true } mp)
         {
-            mp.SetExternalStatus(text);
+            mp.SetStatus(text);
             return;
         }
         ShowWindowStatus(text);
@@ -336,16 +357,12 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows <paramref name="text"/> in the line under any page and has the screen reader say it.</summary>
     private void ShowWindowStatus(string text)
     {
-        WindowStatusText.Text = text;
         WindowStatusText.Visibility = Visibility.Visible;
-        Microsoft
-            .UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(
-                WindowStatusText
-            )
-            ?.RaiseAutomationEvent(
-                Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged
-            );
+        WindowStatusText.Tell(text);
     }
+
+    /// <summary>Takes the line away with the page it was about.</summary>
+    private void HideWindowStatus() => WindowStatusText.Visibility = Visibility.Collapsed;
 
     public void ShowFromTray()
     {
@@ -428,7 +445,7 @@ public sealed partial class MainWindow : Window
         SaveWindowBounds();
         try
         {
-            App.State?.Cache.Dispose();
+            App.State?.Close();
         }
         catch { }
         try
@@ -482,6 +499,9 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hWnd);
 
     private delegate bool EnumThreadDelegate(IntPtr hWnd, IntPtr lParam);
 

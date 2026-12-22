@@ -1,49 +1,98 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using LinkManager2.Data;
+using LinkManager2.Dialogs;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 
 namespace LinkManager2;
 
-/// <summary>Ctrl+Z undo of the last archive/delete and the recorded undo action.</summary>
+/// <summary>Changes to the list and how the last one is undone.</summary>
 public sealed partial class MainPage : Page
 {
-    private sealed record UndoAction(string Description, Func<Task> RevertAsync);
+    private sealed record UndoAction(string Description, IReadOnlyList<ItemChange> Changes);
 
     /// <summary>
-    /// Reverts the last archive or delete. Leaves the accelerator unhandled while a text
+    /// Makes <paramref name="changes"/> and says <paramref name="done"/>, or <paramref name="queued"/> when they wait
+    /// for the connection; <paramref name="undo"/> is then what Ctrl+Z does. A failure is said with the text
+    /// <paramref name="errorKey"/> and changes nothing.
+    /// </summary>
+    private async Task ChangeAsync(
+        IReadOnlyList<ItemChange> changes,
+        UndoAction? undo,
+        string done,
+        string queued,
+        string errorKey
+    )
+    {
+        try
+        {
+            var outcome = await App.State.ApplyAsync(changes);
+            if (undo is not null)
+                _lastUndo = undo;
+            RefreshVisible();
+            if (AccountExit.LeaveIfSignedOut())
+                return;
+            SetStatus(outcome == WriteOutcome.Done ? done : queued);
+        }
+        catch (Exception ex)
+        {
+            RefreshVisible();
+            if (!AccountExit.LeaveIfSignedOut())
+                SetStatus(Strings.Format(errorKey, Failure.Describe(ex)));
+        }
+    }
+
+    /// <summary>
+    /// Reverts the last archive or delete, which is no longer the last from the start, as another can be made before the
+    /// server answers; if it fails it can be tried again. The focus goes to what comes back, unless the user has moved it. A title taken meanwhile gets a number and a category deleted
+    /// meanwhile is left out, so that nothing deleted is lost. Leaves the accelerator unhandled while a text
     /// input has focus so the native text-undo of the editing control keeps working.
     /// </summary>
-    private async void OnUndoInvoked(
+    private async void OnUndoShortcut(
         KeyboardAccelerator sender,
         KeyboardAcceleratorInvokedEventArgs args
     )
     {
-        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox or PasswordBox or RichEditBox)
-        {
-            args.Handled = false;
+        if (
+            !TakesShortcuts
+            || FocusManager.GetFocusedElement(XamlRoot) is TextBox or PasswordBox or RichEditBox
+        )
             return;
-        }
         args.Handled = true;
 
-        var undo = _lastUndo;
-        if (undo is null)
+        if (_lastUndo is not { } undo)
         {
             SetStatus(Strings.Get("Main_UndoNothing"));
             return;
         }
         _lastUndo = null;
+        var focused = FocusManager.GetFocusedElement(XamlRoot);
         SetStatus(Strings.Get("Main_Undoing"));
         try
         {
-            await undo.RevertAsync();
-            await App.State.ReloadItemsAsync();
+            var notes = await App.State.SettleAsync(undo.Changes);
             RefreshVisible();
-            SetStatus(Strings.Format("Main_UndoDone", undo.Description));
+            if (AccountExit.LeaveIfSignedOut())
+                return;
+            var back = undo.Changes.Select(c => c.ItemId).ToHashSet();
+            var isFocusFree = FocusIsLost || IsLoaded && !DialogHelper.IsOpen && FocusManager.GetFocusedElement(XamlRoot) == focused;
+            if (isFocusFree && Visible.FirstOrDefault(row => back.Contains(row.Id)) is { } restored)
+                ItemsList.FocusRow(restored);
+            SetStatus(
+                App.State.Items.Any(i => back.Contains(i.Id))
+                    ? $"{Strings.Format("Main_UndoDone", undo.Description)}. {notes}".TrimEnd()
+                    : Strings.Format("Main_UndoFailed", notes)
+            );
         }
         catch (Exception ex)
         {
-            SetStatus(Strings.Format("Main_UndoFailed", ex.Message));
+            _lastUndo ??= undo;
+            RefreshVisible();
+            if (!AccountExit.LeaveIfSignedOut())
+                SetStatus(Strings.Format("Main_UndoFailed", Failure.Describe(ex)));
         }
     }
 }

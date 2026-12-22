@@ -1,6 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Threading;
+using System.Linq;
 using System.Threading.Tasks;
 using LinkManager2.Data;
 using Microsoft.UI.Xaml;
@@ -8,98 +8,76 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LinkManager2.Dialogs;
 
-/// <summary>
-/// Lists archived items and lets the user restore them (un-archive) or delete them
-/// permanently. Closes the soft-delete loop that ArchiveAsync already supports.
-/// </summary>
+/// <summary>The archived links, to bring back or delete.</summary>
 public sealed partial class ArchivedDialog : ContentDialog
 {
-    private readonly ItemsRepository _repo;
-    private readonly ObservableCollection<Item> _items = new();
+    private readonly ObservableCollection<ArchivedRow> _rows = [];
+    private readonly SingleChange _changes;
 
     public bool Changed { get; private set; }
 
-    public ArchivedDialog(ItemsRepository repo)
+    public ArchivedDialog()
     {
         InitializeComponent();
-        _repo = repo;
-        ItemsList.ItemsSource = _items;
-        Loaded += async (_, _) => await ReloadAsync();
+        _changes = new SingleChange(this, StatusBar);
+        ItemsList.ItemsSource = _rows;
+        Loaded += async (_, _) => await ReadAsync();
     }
 
-    private Item? Selected => ItemsList.SelectedItem as Item;
+    private ArchivedRow? Selected => ItemsList.SelectedItem as ArchivedRow;
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var on = Selected is not null;
-        RestoreButton.IsEnabled = on;
-        DeleteButton.IsEnabled = on;
+        RestoreButton.IsEnabled = DeleteButton.IsEnabled = Selected is not null;
         DeleteConfirmText.Text = Selected is null
             ? string.Empty
             : Strings.Format("Archived_DeleteConfirm", Selected.Title);
     }
 
-    private async Task ReloadAsync()
+    private async Task ReadAsync()
     {
         try
         {
-            var entries = await _repo.ListArchivedAsync();
-            _items.Clear();
-            foreach (var i in entries)
-                _items.Add(i);
-            ItemsList.SelectedItem = null;
-            Status(
+            foreach (var item in await App.State.AskAsync(r => r.ListArchivedAsync()))
+                _rows.Add(new ArchivedRow(item.Id, item.Title, item.Value));
+            StatusBar.Tell(
                 InfoBarSeverity.Informational,
-                entries.Count == 1
-                    ? Strings.Get("Archived_CountOne")
-                    : Strings.Format("Archived_CountMany", entries.Count)
+                _rows.Count == 0
+                    ? Strings.Get("Archived_CountNone")
+                    : Strings.Count("Archived_CountOne", "Archived_CountMany", _rows.Count)
             );
         }
         catch (Exception ex)
         {
-            Status(InfoBarSeverity.Error, ex.Message);
+            StatusBar.Tell(InfoBarSeverity.Error, Failure.Describe(ex));
         }
     }
 
     private async void OnRestoreClick(object sender, RoutedEventArgs e)
     {
-        if (Selected is not { } item)
-            return;
-        try
-        {
-            await _repo.ArchiveAsync(item.Id, false);
-            Changed = true;
-            Status(InfoBarSeverity.Success, Strings.Format("Archived_Restored", item.Title));
-            await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            Status(InfoBarSeverity.Error, ex.Message);
-        }
+        if (Selected is { } row)
+            await TakeOutAsync(row, r => r.ArchiveAsync(row.Id, false), "Archived_Restored");
     }
 
     private async void OnDeleteConfirmClick(object sender, RoutedEventArgs e)
     {
-        if (Selected is not { } item)
-            return;
         DeleteFlyout.Hide();
-        try
-        {
-            await _repo.DeleteAsync(item.Id);
-            Changed = true;
-            Status(InfoBarSeverity.Success, Strings.Format("Archived_Deleted", item.Title));
-            await ReloadAsync();
-        }
-        catch (Exception ex)
-        {
-            Status(InfoBarSeverity.Error, ex.Message);
-        }
+        if (Selected is { } row)
+            await TakeOutAsync(row, r => r.DeleteAsync(row.Id), "Archived_Deleted");
     }
 
-    private void Status(InfoBarSeverity severity, string msg)
+    /// <summary>Makes <paramref name="change"/>, takes the row out, says it with the text <paramref name="doneKey"/> and goes to the next.</summary>
+    private async Task TakeOutAsync(ArchivedRow row, Func<ItemsRepository, Task> change, string doneKey)
     {
-        StatusBar.Severity = severity;
-        StatusBar.Title = msg;
-        StatusBar.IsOpen = true;
+        if (!await _changes.RunAsync(() => App.State.AskAsync(change)))
+            return;
+        Changed = true;
+        ItemsList.TakeOut(_rows, row);
+        StatusBar.Tell(InfoBarSeverity.Success, Strings.Format(doneKey, row.Title));
+    }
+
+    private sealed record ArchivedRow(string Id, string Title, string Value)
+    {
+        public override string ToString() => $"{Title}, {Value}";
     }
 }

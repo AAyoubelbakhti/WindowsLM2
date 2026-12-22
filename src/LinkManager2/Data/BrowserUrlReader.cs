@@ -79,7 +79,7 @@ public static class BrowserUrlReader
             foreach (var frag in AddressBarFragments)
             {
                 if (name.Contains(frag, StringComparison.OrdinalIgnoreCase))
-                    return (edit, true);
+                    return (edit, false);
             }
 
             var top = (int)edit.Current.BoundingRectangle.Top;

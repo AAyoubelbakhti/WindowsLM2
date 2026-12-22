@@ -10,16 +10,18 @@
     local:Text.Uid="ShareLink_Dialog"
     DefaultButton="Primary"
     PrimaryButtonClick="OnGenerateClick">
-    <StackPanel Spacing="12" Width="460">
-        <TextBlock x:Name="ItemLabel" Opacity="0.75" TextWrapping="Wrap" />
-        <ComboBox x:Name="ExpiresCombo" local:Text.Uid="ShareLink_ExpiresCombo" HorizontalAlignment="Stretch" />
-        <TextBox x:Name="ResultBox"
-                 local:Text.Uid="ShareLink_ResultBox"
-                 IsReadOnly="True"
-                 FontFamily="{StaticResource AppMonoFont}" />
-        <StackPanel Orientation="Horizontal" Spacing="8">
-            <Button x:Name="CopyButton" local:Text.Uid="ShareLink_CopyButton" IsEnabled="False" Click="OnCopyClick" />
+    <ScrollViewer>
+        <StackPanel Spacing="12" Width="460">
+            <TextBlock x:Name="ItemLabel" Style="{StaticResource SecondaryTextStyle}" />
+            <ComboBox x:Name="ExpiresCombo" local:Text.Uid="ShareLink_ExpiresCombo" HorizontalAlignment="Stretch" />
+            <TextBox x:Name="ResultBox"
+                     local:Text.Uid="ShareLink_ResultBox"
+                     IsReadOnly="True"
+                     FontFamily="{StaticResource AppMonoFont}" />
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="CopyButton" local:Text.Uid="ShareLink_CopyButton" IsEnabled="False" Click="OnCopyClick" />
+            </StackPanel>
+            <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
         </StackPanel>
-        <InfoBar x:Name="StatusBar" IsOpen="False" IsClosable="False" />
-    </StackPanel>
+    </ScrollViewer>
 </ContentDialog>

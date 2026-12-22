@@ -5,7 +5,7 @@ namespace LinkManager2.Tests;
 
 public sealed class LoadedTranslationTests : IDisposable
 {
-    private const string Save = "Settings_SaveButton.Content";
+    private const string Save = "Settings_AccountLink.Content";
     private const string Version = "1.9.4";
     private const string NextVersion = "1.9.5";
 
@@ -32,17 +32,17 @@ public sealed class LoadedTranslationTests : IDisposable
     [InlineData("null")]
     [InlineData("{}")]
     [InlineData(
-        "{\"Language\":null,\"Texts\":{\"Settings_SaveButton.Content\":\"Зберегти\"},\"AppVersion\":\"1.9.4\"}"
+        "{\"Language\":null,\"Texts\":{\"Settings_AccountLink.Content\":\"Зберегти\"},\"AppVersion\":\"1.9.4\"}"
     )]
     [InlineData("{\"Language\":\"uk\",\"Texts\":null,\"AppVersion\":\"1.9.4\"}")]
     [InlineData(
-        "{\"Language\":\"uk\",\"Texts\":{\"Settings_SaveButton.Content\":null,\"translator_credits\":null},\"AppVersion\":\"1.9.4\"}"
+        "{\"Language\":\"uk\",\"Texts\":{\"Settings_AccountLink.Content\":null,\"translator_credits\":null},\"AppVersion\":\"1.9.4\"}"
     )]
     [InlineData(
-        "{\"Language\":\"uk\",\"Texts\":{\"Settings_SaveButton.Content\":\"Зберегти\"},\"AppVersion\":null}"
+        "{\"Language\":\"uk\",\"Texts\":{\"Settings_AccountLink.Content\":\"Зберегти\"},\"AppVersion\":null}"
     )]
     [InlineData(
-        "{\"Language\":\"x\",\"Texts\":{\"Settings_SaveButton.Content\":\"Зберегти\"},\"AppVersion\":\"1.9.4\"}"
+        "{\"Language\":\"x\",\"Texts\":{\"Settings_AccountLink.Content\":\"Зберегти\"},\"AppVersion\":\"1.9.4\"}"
     )]
     public void A_saved_translation_that_cannot_be_read_is_removed_without_a_notice(string json)
     {

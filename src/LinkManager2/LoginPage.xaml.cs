@@ -1,129 +1,93 @@
 using System;
-using System.Diagnostics;
 using System.Globalization;
 using System.Net.Mail;
+using System.Threading;
 using System.Threading.Tasks;
 using LinkManager2.Data;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Input;
-using Supabase.Gotrue;
 
 namespace LinkManager2;
 
+/// <summary>
+/// The ways into an account. Its buttons stay enabled while one of them works, as disabling the one with the focus
+/// would send it away, and do nothing until it is done.
+/// </summary>
 public sealed partial class LoginPage : Page
 {
     private const string WebSignUpUrl = "https://lm.aelbak.dev/login?signup=1";
+    private const int MinPasswordLength = 6;
 
     private bool _busy;
+    private CancellationTokenSource? _webSignIn;
 
     public LoginPage()
     {
         InitializeComponent();
-        EmailBox.KeyDown += SubmitOnEnter;
-        PasswordBox.KeyDown += SubmitOnEnter;
+        EmailBox.OnEnter(async () => await SubmitAsync());
+        PasswordBox.OnEnter(async () => await SubmitAsync());
         Loaded += OnLoaded;
     }
 
+    private bool SigningUp => ReferenceEquals(ModeRadios.SelectedItem, SignUpMode);
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (App.BootstrapError is not null)
-        {
-            ShowError(App.BootstrapError);
-            return;
-        }
-
-        SetBusy(true);
-        SubtitleText.Text = Strings.Get("Login_Connecting");
-        try
-        {
-            await App.State.WaitReadyAsync();
-        }
-        catch (Exception ex)
-        {
-            ShowError(Strings.Format("Login_ConnectError", ex.Message));
-            SetBusy(false);
-            return;
-        }
-
-        SubtitleText.Text = Strings.Get("Login_SignInPrompt");
-        SetBusy(false);
-
-        if (App.State.Auth.IsAuthenticated)
-        {
-            GoToMain();
-            return;
-        }
-
         EmailBox.Focus(FocusState.Programmatic);
-    }
-
-    private void OnModeChanged(object sender, RoutedEventArgs e)
-    {
-        if (SubmitButton is null || SignUpMode is null)
-            return;
-        SubmitButton.Content =
-            SignUpMode.IsChecked == true
-                ? Strings.Get("Login_SubmitSignUp")
-                : Strings.Get("Login_SubmitSignIn");
-    }
-
-    private void SubmitOnEnter(object sender, KeyRoutedEventArgs e)
-    {
-        if (e.Key == Windows.System.VirtualKey.Enter && !_busy)
-        {
-            e.Handled = true;
-            OnSubmit(sender, new RoutedEventArgs());
-        }
-    }
-
-    private async void OnSubmit(object sender, RoutedEventArgs e)
-    {
-        if (_busy)
-            return;
         if (!EnsureReady())
             return;
+        await AppState.WaitReadyAsync();
+        if (App.State.Auth.IsAuthenticated)
+            GoToMain();
+    }
 
+    private void OnModeChanged(object sender, SelectionChangedEventArgs e) =>
+        SubmitButton.Content = Strings.Get(SigningUp ? "Login_SubmitSignUp" : "Login_SubmitSignIn");
+
+    private async void OnSubmit(object sender, RoutedEventArgs e) => await SubmitAsync();
+
+    private async Task SubmitAsync()
+    {
+        if (TellIfBusy())
+            return;
         var email = EmailBox.Text.Trim();
-        var pass = PasswordBox.Password;
-        if (!IsValidEmail(email))
+        var password = PasswordBox.Password;
+        if (!MailAddress.TryCreate(email, out _))
         {
-            EmailBox.Focus(FocusState.Programmatic);
-            ShowError(Strings.Get("Login_InvalidEmail"));
+            Ask(EmailBox, "Login_InvalidEmail");
             return;
         }
-        if (pass.Length < 6)
+        if (password.Length < MinPasswordLength)
+        {
+            Ask(PasswordBox, "Login_PasswordTooShort");
+            return;
+        }
+        await RunAsync(
+            Strings.Get("Login_Working"),
+            async () =>
+            {
+                if (SigningUp)
+                    await SignUpAsync(email, password);
+                else
+                    await App.State.Auth.SignInWithEmailAsync(email, password);
+            }
+        );
+    }
+
+    private async Task SignUpAsync(string email, string password)
+    {
+        var leaks = await LeakedPasswords.TimesLeakedAsync(password, SupabaseClientHolder.SupabaseUrl);
+        if (leaks > 0)
         {
             PasswordBox.Focus(FocusState.Programmatic);
-            ShowError(Strings.Get("Login_PasswordTooShort"));
+            StatusBar.Tell(InfoBarSeverity.Warning, LeakedPasswordMessage(leaks));
             return;
         }
-
-        await RunAsync(async () =>
-        {
-            if (SignUpMode.IsChecked == true)
-            {
-                var leaks = await LeakedPasswords.TimesLeakedAsync(pass, SupabaseClientHolder.SupabaseUrl);
-                if (leaks > 0)
-                {
-                    PasswordBox.Focus(FocusState.Programmatic);
-                    ShowError(LeakedPasswordMessage(leaks));
-                    return;
-                }
-                await App.State.Auth.SignUpWithEmailAsync(email, pass);
-                if (!App.State.Auth.IsAuthenticated)
-                {
-                    ShowInfo(Strings.Get("Login_AccountCreated"));
-                    SignInMode.IsChecked = true;
-                    return;
-                }
-            }
-            else
-            {
-                await App.State.Auth.SignInWithEmailAsync(email, pass);
-            }
-            GoToMain();
-        });
+        await App.State.Auth.SignUpWithEmailAsync(email, password);
+        if (App.State.Auth.IsAuthenticated)
+            return;
+        StatusBar.Tell(InfoBarSeverity.Success, Strings.Get("Login_AccountCreated"));
+        ModeRadios.SelectedIndex = 0;
     }
 
     /// <summary>The refusal of a password seen that many times in known leaks, with the count as the language of the
@@ -138,137 +102,125 @@ public sealed partial class LoginPage : Page
 
     private async void OnForgotPassword(object sender, RoutedEventArgs e)
     {
-        if (_busy || !EnsureReady())
-            return;
         var email = EmailBox.Text.Trim();
-        if (!IsValidEmail(email))
+        if (!MailAddress.TryCreate(email, out _))
         {
-            ShowError(Strings.Get("Login_EmailRequiredForReset"));
-            EmailBox.Focus(FocusState.Programmatic);
+            Ask(EmailBox, "Login_EmailRequiredForReset");
             return;
         }
-        await RunAsync(async () =>
-        {
-            await App.State.Auth.SendPasswordResetEmailAsync(email);
-            ShowInfo(Strings.Format("Login_ResetEmailSent", email));
-        });
+        await RunAsync(
+            Strings.Get("Login_Working"),
+            async () =>
+            {
+                await App.State.Auth.SendPasswordResetEmailAsync(email);
+                StatusBar.Tell(InfoBarSeverity.Success, Strings.Format("Login_ResetEmailSent", email));
+            }
+        );
     }
 
-    private async void OnGitHubSignIn(object sender, RoutedEventArgs e) =>
-        await RunWebOAuthAsync("github", "GitHub");
+    private async void OnGitHubSignIn(object sender, RoutedEventArgs e) => await SignInOnWebAsync("github", "GitHub");
 
     private async void OnDiscordSignIn(object sender, RoutedEventArgs e) =>
-        await RunWebOAuthAsync("discord", "Discord");
+        await SignInOnWebAsync("discord", "Discord");
 
-    private async Task RunWebOAuthAsync(string provider, string label)
+    /// <summary>Signs in with another service in the browser, until it comes back or the user gives up here.</summary>
+    private async Task SignInOnWebAsync(string provider, string name)
     {
-        if (_busy || !EnsureReady())
+        if (TellIfBusy())
             return;
-        ShowInfoTransient(Strings.Format("Login_OpeningProvider", label));
-        await RunAsync(async () =>
-        {
-            var ok = await OAuthListener.RunWebAssistedAsync(App.State.Auth, provider);
-            if (!ok)
+        using var cancel = _webSignIn = new CancellationTokenSource();
+        CancelButton.Visibility = Visibility.Visible;
+        await RunAsync(
+            Strings.Format("Login_OpeningProvider", name),
+            async () =>
             {
-                ShowError(Strings.Format("Login_OAuthIncomplete", label));
-                return;
+                if (await OAuthListener.RunWebAssistedAsync(App.State.Auth, provider, cancel.Token))
+                    return;
+                StatusBar.Tell(
+                    InfoBarSeverity.Warning,
+                    cancel.IsCancellationRequested
+                        ? Strings.Get("Auth_Cancelled")
+                        : Strings.Format("Login_OAuthIncomplete", name)
+                );
             }
-            GoToMain();
-        });
+        );
+        _webSignIn = null;
+        if (CancelButton.HasFocus())
+            EmailBox.Focus(FocusState.Programmatic);
+        CancelButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnCancelWebSignIn(object sender, RoutedEventArgs e)
+    {
+        EmailBox.Focus(FocusState.Programmatic);
+        _webSignIn?.Cancel();
     }
 
     private void OnSignUpWeb(object sender, RoutedEventArgs e)
     {
         try
         {
-            Process.Start(new ProcessStartInfo { FileName = WebSignUpUrl, UseShellExecute = true });
-            ShowInfo(Strings.Get("Login_WebSignUpOpened"));
+            ItemActions.OpenPage(WebSignUpUrl);
+            StatusBar.Tell(InfoBarSeverity.Informational, Strings.Get("Login_WebSignUpOpened"));
         }
         catch (Exception ex)
         {
-            ShowError(Strings.Format("Login_BrowserOpenError", ex.Message));
+            Diagnostics.Log("open sign-up page", ex);
+            StatusBar.Tell(InfoBarSeverity.Error, Strings.Get("Error_Browser"));
         }
     }
 
-    private async Task RunAsync(Func<Task> body)
+    /// <summary>Runs one way in, unless another is under way, saying <paramref name="working"/> meanwhile, and goes to the list if it leaves someone signed in.</summary>
+    private async Task RunAsync(string working, Func<Task> wayIn)
     {
-        SetBusy(true);
-        ErrorBar.IsOpen = false;
+        if (TellIfBusy() || !EnsureReady())
+            return;
+        _busy = true;
+        StatusBar.Tell(InfoBarSeverity.Informational, working);
         try
         {
-            await body();
+            await wayIn();
+            if (App.State.Auth.IsAuthenticated)
+                GoToMain();
         }
         catch (Exception ex)
         {
-            ShowError(AuthService.DescribeError(ex));
+            StatusBar.Tell(InfoBarSeverity.Error, SignInFailure.Describe(ex));
         }
         finally
         {
-            SetBusy(false);
+            _busy = false;
         }
     }
 
-    private void GoToMain()
+    /// <summary>Says what is under way, if anything is, and that waiting for the browser can be left.</summary>
+    private bool TellIfBusy()
     {
-        var w = ((App)Application.Current).Window!;
-        w.InstallSystemHooks();
-        w.NavigateTo(typeof(MainPage));
+        if (_busy)
+            StatusBar.Tell(
+                InfoBarSeverity.Informational,
+                Strings.Get(_webSignIn is null ? "Login_Working" : "Login_WaitingForBrowser")
+            );
+        return _busy;
+    }
+
+    private static void GoToMain()
+    {
+        App.MainWindow.InstallSystemHooks();
+        App.MainWindow.NavigateTo(typeof(MainPage));
     }
 
     private bool EnsureReady()
     {
         if (App.SupabaseReady)
             return true;
-        ShowError(App.BootstrapError ?? Strings.Get("Login_SupabaseUnavailable"));
+        StatusBar.Tell(InfoBarSeverity.Error, App.BootstrapError ?? Strings.Get("Error_Unexpected"));
         return false;
     }
 
-    private void SetBusy(bool busy)
+    private void Ask(Control box, string key)
     {
-        _busy = busy;
-        BusyRing.IsActive = busy;
-        BusyRing.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
-        SubmitButton.IsEnabled = !busy;
-        GitHubButton.IsEnabled = !busy;
-        DiscordButton.IsEnabled = !busy;
-        ForgotButton.IsEnabled = !busy;
-    }
-
-    private void ShowError(string msg)
-    {
-        InfoBarMsg.IsOpen = false;
-        ErrorBar.Title = msg;
-        ErrorBar.IsOpen = true;
-    }
-
-    private void ShowInfo(string msg)
-    {
-        ErrorBar.IsOpen = false;
-        InfoBarMsg.Severity = InfoBarSeverity.Success;
-        InfoBarMsg.Title = msg;
-        InfoBarMsg.IsOpen = true;
-    }
-
-    private void ShowInfoTransient(string msg)
-    {
-        ErrorBar.IsOpen = false;
-        InfoBarMsg.Severity = InfoBarSeverity.Informational;
-        InfoBarMsg.Title = msg;
-        InfoBarMsg.IsOpen = true;
-    }
-
-    private static bool IsValidEmail(string email)
-    {
-        if (string.IsNullOrWhiteSpace(email))
-            return false;
-        try
-        {
-            _ = new MailAddress(email);
-            return true;
-        }
-        catch
-        {
-            return false;
-        }
+        box.Focus(FocusState.Programmatic);
+        StatusBar.Tell(InfoBarSeverity.Warning, Strings.Get(key));
     }
 }

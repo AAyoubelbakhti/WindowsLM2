@@ -11,14 +11,16 @@
     DefaultButton="Primary"
     PrimaryButtonClick="OnApply"
     SecondaryButtonClick="OnClear">
-    <StackPanel Spacing="12" Width="400">
-        <ComboBox x:Name="TypeCombo" local:Text.Uid="Filters_TypeCombo" HorizontalAlignment="Stretch" />
-        <ComboBox x:Name="CategoryCombo" local:Text.Uid="Filters_CategoryCombo" HorizontalAlignment="Stretch" />
-        <ComboBox x:Name="TagCombo" local:Text.Uid="Filters_TagCombo" HorizontalAlignment="Stretch" />
-        <ToggleSwitch x:Name="FavoritesOnly"
-                      local:Text.Uid="Filters_FavoritesOnly" />
-        <ToggleSwitch x:Name="BrokenOnly"
-                      local:Text.Uid="Filters_BrokenOnly" />
-        <ComboBox x:Name="SortCombo" local:Text.Uid="Filters_SortCombo" HorizontalAlignment="Stretch" />
-    </StackPanel>
+    <ScrollViewer>
+        <StackPanel Spacing="12" Width="400">
+            <ComboBox x:Name="TypeCombo" local:Text.Uid="Filters_TypeCombo" HorizontalAlignment="Stretch" />
+            <ComboBox x:Name="CategoryCombo" local:Text.Uid="Filters_CategoryCombo" HorizontalAlignment="Stretch" />
+            <ComboBox x:Name="TagCombo" local:Text.Uid="Filters_TagCombo" HorizontalAlignment="Stretch" />
+            <ToggleSwitch x:Name="FavoritesOnly"
+                          local:Text.Uid="Filters_FavoritesOnly" />
+            <ToggleSwitch x:Name="BrokenOnly"
+                          local:Text.Uid="Filters_BrokenOnly" />
+            <ComboBox x:Name="SortCombo" local:Text.Uid="Filters_SortCombo" HorizontalAlignment="Stretch" />
+        </StackPanel>
+    </ScrollViewer>
 </ContentDialog>
