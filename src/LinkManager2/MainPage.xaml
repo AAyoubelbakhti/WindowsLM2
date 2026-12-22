@@ -116,6 +116,7 @@
                                 local:Text.Uid="Main_SearchBox"
                                 QueryIcon="Find"
                                 AutomationProperties.AcceleratorKey="Ctrl+F"
+                                PreviewKeyDown="OnSearchKeyDown"
                                 TextChanged="OnSearchChanged"
                                 SuggestionChosen="OnSuggestionChosen"
                                 QuerySubmitted="OnSearchSubmitted" />

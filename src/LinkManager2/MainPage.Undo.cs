@@ -6,6 +6,7 @@ using LinkManager2.Data;
 using LinkManager2.Dialogs;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Windows.System;
 
 namespace LinkManager2;
 
@@ -59,25 +60,33 @@ public sealed partial class MainPage : Page
     }
 
     /// <summary>
-    /// Reverts the last archive or delete, which is no longer the last from the start, as another can be made before the
-    /// server answers; if it fails it can be tried again. The focus goes to what comes back,
-    /// unless the user has moved it. A title taken meanwhile gets a number and a category deleted meanwhile is left out, so
-    /// that nothing deleted is lost. In a box Ctrl+Z is for its text, but in the search when the change came later, as the
-    /// focus goes there on its own once no link is left in sight.
+    /// Undoes the last change to the list with Ctrl+Z in the search when it came after what is typed there, as the focus goes
+    /// to the search on its own once no link is left in sight. Otherwise the box, which takes the key before the shortcuts
+    /// of the page, undoes its text.
     /// </summary>
-    private async void OnUndoShortcut(
-        KeyboardAccelerator sender,
-        KeyboardAcceleratorInvokedEventArgs args
-    )
+    private async void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
     {
-        if (
-            !TakesShortcuts
-            || FocusManager.GetFocusedElement(XamlRoot) is TextBox or PasswordBox or RichEditBox
-                && !(_undoIsLatest && SearchBox.HasFocus())
-        )
+        var isUndo = e.Key == VirtualKey.Z && IsDown(VirtualKey.Control) && !IsDown(VirtualKey.Shift) && !IsDown(VirtualKey.Menu);
+        if (!isUndo || !_undoIsLatest || _lastUndo is null || !TakesShortcuts)
             return;
-        args.Handled = true;
+        e.Handled = true;
+        await UndoAsync();
+    }
 
+    private async void OnUndoShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = TakesShortcuts;
+        if (TakesShortcuts)
+            await UndoAsync();
+    }
+
+    /// <summary>
+    /// Reverts the last archive or delete, which is no longer the last from the start, as another can be made before the
+    /// server answers; if it fails it can be tried again. The focus goes to what comes back, unless the user has moved it.
+    /// A title taken meanwhile gets a number and a category deleted meanwhile is left out, so that nothing deleted is lost.
+    /// </summary>
+    private async Task UndoAsync()
+    {
         if (_lastUndo is not { } undo)
         {
             SetStatus(Strings.Get("Main_UndoNothing"));

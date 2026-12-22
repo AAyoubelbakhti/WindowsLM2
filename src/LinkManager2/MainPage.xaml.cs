@@ -113,9 +113,10 @@ public sealed partial class MainPage : Page
 
     /// <summary>
     /// Brings the list to the current filters reusing the row of every item still shown. The rows selected and the one
-    /// with the focus stay so wherever they go. When the one with the focus leaves the list the next gets it, also when
-    /// it was in the actions on several, which go away with them; when none is left selected, the one after the first
-    /// that was is. The selection is told once it is settled, as a row that moves leaves it for a moment.
+    /// with the focus stay so wherever they go. When the one with the focus leaves the list, though its element may hold
+    /// it a moment more, the next gets it, also when it was in the actions on several, which go away with them; when none
+    /// is left selected, the one after the first that was is. The selection is told once it is settled, as a row that
+    /// moves leaves it for a moment.
     /// </summary>
     private void RefreshVisible()
     {
@@ -133,7 +134,7 @@ public sealed partial class MainPage : Page
         var noneSelected = ItemsList.SelectedItems.Count == 0;
         var focusLeft = inActions
             ? ItemsList.SelectedItems.Count < 2
-            : (ItemsList.FocusedRow() as ItemViewModel)?.Id != focused;
+            : RowOf(focused) is null || (ItemsList.FocusedRow() as ItemViewModel)?.Id != focused;
         if (focused is not null && focusLeft)
         {
             if ((RowOf(focused) ?? RowAfter(focused, before)) is not { } row)
@@ -153,7 +154,7 @@ public sealed partial class MainPage : Page
         UpdateEmptyState();
     }
 
-    private ItemViewModel? RowOf(string id) => Visible.FirstOrDefault(row => row.Id == id);
+    private ItemViewModel? RowOf(string? id) => Visible.FirstOrDefault(row => row.Id == id);
 
     /// <summary>The row that takes the place of the one <paramref name="lost"/>, which left the list, in the order they had <paramref name="before"/>.</summary>
     private ItemViewModel? RowAfter(string lost, IReadOnlyList<string> before) =>
